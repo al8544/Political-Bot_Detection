@@ -1,2 +1,10 @@
 data/raw/
 .DS_Store
+__pycache__/
+
+# data/processed/: tweet-level tables (up to ~1 GB each) and cleaned copies of the raw user files.
+# All rebuilt by `python run_all.py`. Everything else in data/processed/ is committed:
+# account_country.csv, the future feature table, charts and summary tables.
+data/processed/*_tweets.*
+data/processed/*_recent.*
+data/processed/*_users.*

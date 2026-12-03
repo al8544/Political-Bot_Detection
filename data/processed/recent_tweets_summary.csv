@@ -1,0 +1,4 @@
+source,accounts_with_tweets,accounts_ge_20,accounts_capped_at_200,tweets_before,tweets_kept
+genuine_accounts,1083,1079,1045,2839361,212249
+social_spambots_1,991,991,990,1610034,198110
+E13,1481,1456,1213,2068037,268040

@@ -1,0 +1,3 @@
+has_tweets,users,followers_count,friends_count,statuses_count,age_days
+False,2391,319.0,304.0,5705.0,1196.0
+True,1083,407.0,366.0,8272.0,1181.0

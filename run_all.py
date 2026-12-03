@@ -1,0 +1,11 @@
+"""Run the whole pipeline in order: python run_all.py"""
+import subprocess
+import sys
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parent / "src"
+SCRIPTS = ["01_download.py", "02_load_clean.py", "03_country_labels.py", "04_eda_checks.py", "05_recent_tweets.py"]
+
+for s in SCRIPTS:
+    print(f"\n=== {s} ===", flush=True)
+    subprocess.run([sys.executable, str(SRC / s)], check=True)  # stops at the first failure
