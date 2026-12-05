@@ -62,3 +62,20 @@ def feature_sets(df):
     c = [x for x in b if x != "hashtag_rate"]
     d = [x for x in c if x not in ("mention_rate", "reply_rate", "retweet_rate")]
     return {"a": a, "b": b, "c": c, "d": d}
+
+
+def shape_time_features(t):
+    """Time-zone-independent shape of the daily routine, per account.
+
+    t: tweets with user_id and a tz-aware ts. Uses the 24-bin UTC hour histogram; all three outputs are unchanged
+    by a circular shift of it (a different time zone). They do depend on how many tweets are used.
+    Returns hour_entropy (bits), max_6h_share (largest share in any circular 6-hour window), active_hours.
+    """
+    counts = pd.crosstab(t["user_id"], t["ts"].dt.hour).reindex(columns=range(24), fill_value=0)
+    p = counts.div(counts.sum(axis=1), axis=0)
+    out = pd.DataFrame(index=counts.index)
+    out["hour_entropy"] = -(p * np.log2(p.where(p > 0))).sum(axis=1)  # 0*log0 skipped as NaN
+    win6 = sum(np.roll(counts.values, -k, axis=1) for k in range(6))  # all 24 circular 6-hour windows
+    out["max_6h_share"] = win6.max(axis=1) / counts.sum(axis=1).values
+    out["active_hours"] = (counts > 0).sum(axis=1)
+    return out

@@ -1,0 +1,7 @@
+variant,eval_set,n_splits,precision_mean,recall_mean,f1_mean,roc_auc_mean,false_positive_rate_mean,precision_lo,recall_lo,f1_lo,roc_auc_lo,false_positive_rate_lo,precision_hi,recall_hi,f1_hi,roc_auc_hi,false_positive_rate_hi
+final (time features from 100-tweet sample),overall,20,0.958,0.9782,0.968,0.9958,1.682,0.946,0.958,0.9564,0.9926,1.1137,0.9718,0.9917,0.9776,0.9991,2.1715
+final (time features from 100-tweet sample),italian,20,0.98,0.9782,0.9791,0.9965,1.3616,0.973,0.958,0.9669,0.9935,0.2288,0.9966,0.9917,0.9891,0.9992,1.8307
+final (time features from 100-tweet sample),american,20,0.9771,0.9782,0.9776,0.9949,2.1142,0.9622,0.958,0.967,0.9901,0.9259,0.9899,0.9917,0.9876,0.9989,3.5571
+reference (time features from full window),overall,20,0.9577,0.9784,0.9679,0.9957,1.6951,0.9473,0.9596,0.9555,0.9924,1.1137,0.9717,0.9917,0.9769,0.999,2.1025
+reference (time features from full window),italian,20,0.9799,0.9784,0.9791,0.9965,1.373,0.973,0.9596,0.9669,0.9935,0.2288,0.9966,0.9917,0.9883,0.9991,1.8307
+reference (time features from full window),american,20,0.9769,0.9784,0.9776,0.9947,2.1296,0.9622,0.9596,0.967,0.9899,0.9259,0.9899,0.9917,0.9883,0.9988,3.5571

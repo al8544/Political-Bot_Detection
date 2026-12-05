@@ -79,3 +79,27 @@ New shape-time features: `hour_entropy` at most 72.5%, `max_6h_share` 64.3%, `ac
 - **Set b, logistic:** `mention_rate`, `reply_rate`, `retweet_rate`, `url_rate` in both in 20/20; `hashtag_rate` in A's 20/20 and B's 13/20.
 - **Set d, logistic:** `active_hours`, `burstiness`, `gap_mean_hours`, `hour_entropy`, `tweets_per_day`, `url_rate` in both in 20/20 splits. **Set d, tree:** `url_rate` in both in 20/20.
 **Result:** the interaction rates dominate both logistic models whenever they are available; each model's population-specific shortcut (`share_utc_00_06` for B, `hashtag_rate` for A) shows up in only one of the two.
+
+## 7. Final model (10_time_features_sample.py, 11_final_model.py)
+Time features on a fixed random sample of 100 tweets per account (`data/processed/time_features_sample100.csv`; the full-window recompute reproduces `features.csv` exactly). Accounts with fewer than 100 tweets in their window use all of them:
+
+| Source | Accounts | < 100 tweets (use all) | Sampled down to 100 |
+|---|---|---|---|
+| bot | 991 | 0 | 991 |
+| it_human | 1,456 | 111 | 1,345 |
+| us_human | 1,079 | 21 | 1,058 |
+| all | 3,526 | 132 | 3,394 |
+
+Logistic regression on set (c), trained on bots + both human sources, 20 splits (mean [2.5%, 97.5%]; `results/final_model_results.csv`, per split `final_model_by_split.csv`):
+
+| Test set | Precision | Recall | F1 | ROC-AUC | FPR % |
+|---|---|---|---|---|---|
+| Overall | 0.958 [0.946, 0.972] | 0.978 [0.958, 0.992] | 0.968 [0.956, 0.978] | 0.996 [0.993, 0.999] | 1.68 [1.11, 2.17] |
+| Italian | 0.980 [0.973, 0.997] | 0.978 [0.958, 0.992] | 0.979 [0.967, 0.989] | 0.996 [0.993, 0.999] | 1.36 [0.23, 1.83] |
+| American | 0.977 [0.962, 0.990] | 0.978 [0.958, 0.992] | 0.978 [0.967, 0.988] | 0.995 [0.990, 0.999] | 2.11 [0.93, 3.56] |
+
+Paired Italian-minus-American FPR: -0.75 points [-2.78, +0.80]; Italian higher in 3 of 20 splits. Reference run with full-window time features: overall FPR 1.70% [1.11, 2.10], Italian 1.37%, American 2.13%, all other metrics within 0.002 of the above.
+**Result:** both human groups are flagged at low and similar rates (about 1.4% and 2.1%) when both are in training; sampling made no material difference.
+
+Final coefficients (fit on all accounts; standardized; positive = bot-like), sorted by |coef|: reply_rate -3.42, mention_rate -1.52, retweet_rate -1.49, gap_mean_hours -0.98, tweets_per_day -0.88, burstiness +0.79, gap_std_hours -0.78, url_rate -0.72, mean_tweet_len +0.59, followers_per_friend +0.37, statuses_per_follower -0.25, hour_entropy +0.12, has_geo_rate +0.09, active_hours -0.03, max_6h_share +0.01, duplicate_text_rate -0.01. The first 11 have the same sign in all 20 split fits; `hour_entropy` in 17, `has_geo_rate` 5, `active_hours` 11, `max_6h_share` 10, `duplicate_text_rate` 9 of 20. Table with ranges and plain-language readings of the top 10: `results/final_model_coefficients.csv`, `results/summary.md`.
+**Result:** reply, mention and retweet rates dominate; the three time-shape features are effectively unused.

@@ -1,4 +1,43 @@
-# Cross-source bias test: what we found (round 2: 20 splits, four feature sets)
+# Bot detection across two human populations: summary
+
+## Final model
+
+**What it is.** One logistic regression (standardized features, `class_weight="balanced"`, nothing tuned) on feature set (c): 16 behavioural features, with no hashtag rate, no clock-based hour features, no dates, account age or location. Trained on bots plus **both** human sources (Italian E13 and American `genuine_accounts`), 70/30 by account, repeated over **20 random splits**. The three time-of-day-shape features (`hour_entropy`, `max_6h_share`, `active_hours`) were recomputed on a fixed random sample of 100 tweets per account, so they no longer depend on how many tweets an account has. 132 accounts have fewer than 100 tweets and use all of them (111 Italian, 21 American, no bots); the other 3,394 were sampled down to 100.
+
+Numbers are the mean over the 20 splits with the 2.5th-97.5th percentile range across splits in brackets (split-to-split variation on the same accounts, not a confidence interval). "Overall" tests on the held-out bots plus both human test sets; "Italian" and "American" test on the same held-out bots plus only that human group. Recall is the same in all three (same bots).
+
+| Test set | Precision | Recall | F1 | ROC-AUC | False-positive rate |
+|---|---|---|---|---|---|
+| Overall | 0.958 [0.946, 0.972] | 0.978 [0.958, 0.992] | 0.968 [0.956, 0.978] | 0.996 [0.993, 0.999] | **1.7%** [1.1, 2.2] |
+| Italian humans only | 0.980 [0.973, 0.997] | 0.978 [0.958, 0.992] | 0.979 [0.967, 0.989] | 0.996 [0.993, 0.999] | **1.4%** [0.2, 1.8] |
+| American humans only | 0.977 [0.962, 0.990] | 0.978 [0.958, 0.992] | 0.978 [0.967, 0.988] | 0.995 [0.990, 0.999] | **2.1%** [0.9, 3.6] |
+
+- **Both human groups are treated about equally.** The false-positive rate is 1.4% for Italian and 2.1% for American humans; the American rate is higher in 17 of the 20 splits (paired difference Italian minus American: -0.75 points [-2.8, +0.8]). Overall precision is lower than the per-group precision only because the pooled test set has more humans per bot.
+- **Sampling 100 tweets made no practical difference.** The same model with time features from all of an account's tweets gives overall false positives of 1.70% vs 1.68%; every other metric agrees to the third decimal (`results/final_model_results.csv`).
+- **Caution.** This is not a cross-source test: both human sources are in the training data, so these numbers describe populations like these two. Round 2 (below) showed that a model trained on only one human group can flag anywhere from about 1% to 27% of the other group, depending on the model and features. The bots are one family (`social_spambots_1`) that barely replies, mentions or retweets, so high scores do not say how a detector handles other kinds of bots.
+
+### Final coefficients
+
+Fit on all 3,526 accounts. Features are standardized (and log-transformed for heavy-tailed ones), so a coefficient is the change in log-odds of "bot" per one standard deviation; **positive = more bot-like**. Odds ratio = exp(coefficient). Full table with the mean and range over the 20 splits: `results/final_model_coefficients.csv`. The top 11 keep the same sign in all 20 splits; the bottom five do not (they are effectively unused).
+
+| # | Feature | Coef. | Odds ratio | Plain-language reading |
+|---|---|---|---|---|
+| 1 | reply_rate | -3.42 | 0.03 | Accounts that reply to other people are very unlikely to be bots; this is the strongest signal. |
+| 2 | mention_rate | -1.52 | 0.22 | Tagging other users in tweets points to a human. |
+| 3 | retweet_rate | -1.49 | 0.22 | Retweeting other people points to a human (these bots almost never retweet). |
+| 4 | gap_mean_hours | -0.98 | 0.38 | Longer average time between tweets points to a human; bots post with short gaps. |
+| 5 | tweets_per_day | -0.88 | 0.42 | Negative only after accounting for the gap features it is correlated with; do not read it alone (bots do post more per day on average). |
+| 6 | burstiness | +0.79 | 2.20 | Clumpy, irregular posting (bursts then silence) points to a bot. |
+| 7 | gap_std_hours | -0.78 | 0.46 | Large variation in gaps (long overnight/offline breaks) points to a human; read together with ranks 4-6 as "timing". |
+| 8 | url_rate | -0.72 | 0.49 | Posting links points to a human; the bots almost never do. |
+| 9 | mean_tweet_len | +0.59 | 1.81 | Longer tweets point to a bot, but American humans tweet much shorter than Italians, so this partly reflects the human populations. |
+| 10 | followers_per_friend | +0.37 | 1.45 | Weakly, more followers per account followed points to a bot; Italian humans have the lowest ratio, so this partly encodes the Italian population. |
+
+Ranks 4-7 (gaps, tweets per day, burstiness) are correlated, so their individual signs should not be interpreted separately; together they say bots post in rapid, bursty runs. The three time-of-day-shape features carry almost no weight (`hour_entropy` +0.12, `active_hours` -0.03, `max_6h_share` +0.01, with inconsistent signs across splits), so the final model does not lean on when in the day an account posts.
+
+---
+
+## Earlier results (round 2): what happens when the model sees only one human source
 
 **Question.** If a bot detector learns "human" from one human population, does it still treat a *different* human population fairly? Both models are trained on the same bots (`social_spambots_1`, Italian) but different humans: **Model A** on Italian humans (E13), **Model B** on American humans (`genuine_accounts`). Each is then tested on the human group it never saw. Nothing was tuned to improve cross-source numbers (the only tuning is the tree's depth, by cross-validation on the training data).
 
@@ -8,7 +47,7 @@
 
 The four feature sets: **(a)** the round-1 features, including UTC hour blocks; **(b)** UTC blocks swapped for the three shape features; **(c)** = (b) without `hashtag_rate`; **(d)** = (c) without mention, reply and retweet rate.
 
-## Headline: false-positive rate on humans the model never saw (%)
+### Headline: false-positive rate on humans the model never saw (%)
 
 | Feature set | A logistic (Italian-trained, tested on American) | A tree | B logistic (American-trained, tested on Italian) | B tree |
 |---|---|---|---|---|
@@ -19,7 +58,7 @@ The four feature sets: **(a)** the round-1 features, including UTC hour blocks; 
 
 For reference, the same models' false-positive rate on their *own* humans is 0.5-1.8% in sets (a)-(c) and 0.8-6.2% in (d). Bots caught (the same bot test set for both models) stays at 97-98% in (a)-(c) and 95.5-96.8% in (d).
 
-## What changed, with paired splits (percentage points, same split before and after)
+### What changed, with paired splits (percentage points, same split before and after)
 
 | Change | A logistic | A tree | B logistic | B tree |
 |---|---|---|---|---|
@@ -27,7 +66,7 @@ For reference, the same models' false-positive rate on their *own* humans is 0.5
 | (b) → (c) drop hashtag_rate | -0.9 [-1.5, -0.1], 20/20 | -1.8 [-14.4, +1.0], 8 / 8 | **+1.1** [+0.6, +1.7], *worse* 20/20 | 0.0 [-1.2, +1.2], 3 / 6 |
 | (c) → (d) drop mention/reply/retweet | **+9.6** [+5.3, +14.3], worse 20/20 | 0.0 [-1.6, +1.8] | **+24.7** [+21.8, +27.5], worse 20/20 | **+5.5** [+3.0, +8.7], worse 20/20 |
 
-## What this means
+### What this means
 
 1. **The time-zone shortcut was real, for logistic regression.** Swapping the UTC hour blocks for time-zone-independent features cut false positives on unseen humans by about 5-6 points for both logistic models, and it did so in every one of the 20 splits. The American-trained logistic model went from 6.6% to 1.4% false positives on Italian humans. The human-vs-human check agrees: E13 and American humans separated with ROC-AUC 0.962 using the UTC blocks and 0.869 without them.
 2. **Hashtag rate: mixed.** Removing it helped Model A slightly (-0.9 points) and hurt Model B slightly (+1.1). It is not a strong shortcut once the time-zone features are gone. Round 1 suggested it mattered for Model A; the data support only a small effect.
@@ -36,7 +75,7 @@ For reference, the same models' false-positive rate on their *own* humans is 0.5
 5. **When the strong signals are removed, bots are still separable, but humans start getting flagged much more.** With mention, reply and retweet rate gone (set (d)), models still catch 95.5-96.8% of bots and keep F1 of 0.94-0.98 on their own test sets. What separates bots then is a mix of timing features (mean gap between tweets, burstiness, hour entropy, active hours, tweets per day) and URL rate. The logistic models use all of these; the tree relies on URL rate alone in every split (bots almost never post links, and URL rate by itself gives a 94%-accurate rule). But false positives on the unseen human source jump (logistic: 14.9% and 27.3%; Model B's tree 7.2%) and on the model's own humans too (logistic 6.2% and 4.6%). So the timing and style features that remain are weaker and differ more between the two human populations; a detector built only on them would flag many ordinary users.
 6. **Bots are easy here.** Mention, reply and retweet rate alone each separate bots from humans with 97-99% accuracy; high own-test scores say little about harder bots. Only one bot family is tested. The new shape-time features are not shortcuts on their own (best single-feature accuracy 78%, below the 95% flag line); the features that still exceed 95% alone are mention rate, reply rate, retweet rate, and (as before) UTC overnight share against American humans and hashtag rate against Italian humans.
 
-## Caveats
+### Caveats
 
 - An ablation shows that removing a feature changes results; it does not by itself prove *why*. Other features can stand in for a removed one, and the new features are noisier. The time-zone conclusion is strongest because removal helped consistently and the human-vs-human check points the same way.
 - The shape features depend on how many tweets an account has in its window (fewer tweets means fewer active hours and lower entropy), and `active_hours` is a top human-vs-human feature (+0.80 towards American humans), so part of what it picks up may be posting volume.

@@ -89,3 +89,19 @@ For each feature set and classifier, count the splits (of 20) in which a feature
 
 ## D23. What is committed (round 2)
 `data/processed/features.csv` (21 feature columns, ~0.9 MB) and everything in `results/` (largest: `splits.csv`, `cross_source_by_split.csv` and `model_feature_weights_by_split.csv`, each a few MB at most). Nothing under `data/raw/`.
+
+## D24. Time-of-day shape features from a fixed 100-tweet sample (final model)
+`hour_entropy`, `max_6h_share` and `active_hours` are recomputed on a uniform random sample of up to 100 tweets per account from its latest-200 window (seed 42; accounts with fewer than 100 tweets use all). Gap, burstiness and all other features still use the full window. 132 of 3,526 accounts have fewer than 100 tweets (111 Italian, 21 American, 0 bots); all 991 bots have at least 110.
+**Why:** these three features depend on the number of tweets used (D18). **Residual limitation:** the 132 smaller accounts are all human and still have fewer active hours / lower entropy than they would with 100 tweets. Result: sampling changed no metric materially (overall false-positive rate 1.68% vs 1.70%), and the three features have near-zero weight in the final model.
+`common.shape_time_features` holds the shared code; `10_time_features_sample.py` asserts that on the full window it reproduces `features.csv`.
+
+## D25. Final model design
+Logistic regression, `class_weight="balanced"`, default regularization, feature set (c) (D19), threshold 0.5, trained on bot_train + E13 train + American train from the same 20 splits as D20. No tuning of any kind. Reported on three test sets (overall, bots + Italian, bots + American) with mean and 2.5-97.5 range over the splits; the final-model false-positive rate is for humans from the two training populations, so it is not a cross-source test.
+**Why:** as specified; a single, simple, interpretable model.
+
+## D26. Final coefficients
+Fit once on all 3,526 accounts for the reported coefficients, sorted by absolute value; also report the mean and range over the 20 split fits and in how many splits the sign is the same. Coefficients are per 1 SD of the standardized (log1p for heavy-tailed) feature. Correlated timing features (gaps, tweets per day, burstiness) are read as a group.
+**Why:** a single fit for interpretation; split fits for stability.
+
+## D27. What is committed (final model)
+`data/processed/time_features_sample100.csv` (account-level, 0.2 MB) and the new files in `results/`.

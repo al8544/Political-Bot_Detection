@@ -113,15 +113,7 @@ def build(t, users):
     u = users.set_index("id")
     f["followers_per_friend"] = ((u["followers_count"] + 1) / (u["friends_count"] + 1)).reindex(f.index)
     f["statuses_per_follower"] = (u["statuses_count"] / (u["followers_count"] + 1)).reindex(f.index)
-    # Time-zone-independent shape of the daily routine, from the 24-bin UTC hour histogram. All three are
-    # unchanged by circularly shifting the histogram (i.e. by a different time zone). They depend on sample size
-    # (fewer tweets -> fewer active hours, lower entropy), and the window is 20-200 tweets.
-    counts = pd.crosstab(t["user_id"], t["ts"].dt.hour).reindex(columns=range(24), fill_value=0)
-    p = counts.div(counts.sum(axis=1), axis=0)
-    f["hour_entropy"] = -(p * np.log2(p.where(p > 0))).sum(axis=1)  # bits; 0*log0 is skipped as NaN
-    win6 = sum(np.roll(counts.values, -k, axis=1) for k in range(6))  # all 24 circular 6-hour windows
-    f["max_6h_share"] = pd.Series(win6.max(axis=1) / counts.sum(axis=1).values, index=counts.index)
-    f["active_hours"] = (counts > 0).sum(axis=1)
+    f = f.join(common.shape_time_features(t))  # see common.shape_time_features
     return f[n >= config.MIN_TWEETS_FOR_ACCOUNT]  # window size itself is not a feature (bots almost always hit the cap)
 
 

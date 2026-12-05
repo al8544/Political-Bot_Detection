@@ -1,0 +1,5 @@
+source,accounts,accounts_below_100_use_all,accounts_sampled_down,min_window,median_window
+bot,991,0,991,110,200
+it_human,1456,111,1345,20,200
+us_human,1079,21,1058,24,200
+all,3526,132,3394,20,200

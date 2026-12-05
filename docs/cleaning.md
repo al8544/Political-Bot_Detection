@@ -13,6 +13,7 @@ Run everything with `python run_all.py` (about 3 minutes plus the 665 MB downloa
 | `date_ranges.csv`, `geo_coverage.csv`, `genuine_selection_bias.csv` | yes | tiny | 04 |
 | `recent_tweets_summary.csv` | yes | tiny | 05 |
 | `features.csv` (one row per account, 21 feature columns) | yes (account-level) | 0.9 MB | 06 |
+| `time_features_sample100.csv` (3 time features from a 100-tweet sample) | yes (account-level) | 0.2 MB | 10 |
 | `<source>_tweets.csv` (all tweets, `has_geo`, no geo) | **no, regenerate** | 513-976 MB each | 02 |
 | `<source>_recent.csv` (latest 200 tweets per account) | **no, regenerate** | 62-73 MB each | 05 |
 | `<source>_users.csv` (cleaned copy of raw users) | **no, regenerate** | 0.5-2.3 MB each | 02 |
@@ -75,4 +76,6 @@ The genuine tweets file is truncated by that PHP timeout, see [D5](decisions.md#
 | E13 | 1,481 | 1,456 | 1,213 | 268,040 |
 
 ## 06-09: cross-source bias test
-Scripts `06_features.py` (source-artifact check, `features.csv`), `07_splits.py`, `08_cross_source.py` and `09_bias_checks.py` write to `results/` (all committed). Method and decisions: [decisions.md](decisions.md) D10-D23; each check's result: [bias_checks.md](bias_checks.md); plain-language read: [../results/summary.md](../results/summary.md). `06_features.py` skips if `data/processed/features.csv` exists (delete it to rebuild).
+Scripts `06_features.py` (source-artifact check, `features.csv`), `07_splits.py`, `08_cross_source.py` and `09_bias_checks.py` write to `results/` (all committed). Method and decisions: [decisions.md](decisions.md) D10-D27; each check's result: [bias_checks.md](bias_checks.md); plain-language read: [../results/summary.md](../results/summary.md). `06_features.py` skips if `data/processed/features.csv` exists (delete it to rebuild).
+
+Scripts `10_time_features_sample.py` (time features on a 100-tweet sample per account) and `11_final_model.py` (final logistic regression, 20 splits, coefficients) extend the same flow; see [bias_checks.md](bias_checks.md) section 7 and decisions D24-D27.

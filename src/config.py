@@ -70,3 +70,8 @@ EXCLUDED_FIELDS = {
     "location, time_zone, lang, utc_offset, place, geo": "Excluded by design: no location fields (geo is used only as the has_geo rate you asked for).",
     "'local' hour": "Not available without location fields; hour blocks use UTC for every source (see decisions.md).",
 }
+
+# ---- final model (10-11) ----
+TIME_SAMPLE_SIZE = 100      # 10: time features recomputed on a random sample of this many tweets per account
+TIME_SAMPLE_SEED = 42       # 10: fixed seed for that sample
+FINAL_FEATURE_SET = "c"     # 11: feature set used by the final model
