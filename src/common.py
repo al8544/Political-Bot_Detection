@@ -1,5 +1,10 @@
 """Small helpers shared by the numbered scripts (table I/O, date parsing)."""
+import numpy as np
 import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
 import config
 
@@ -29,3 +34,21 @@ def read_table(path, columns=None):
 
 def parse_twitter_dt(s):
     return pd.to_datetime(s, format=TWITTER_DT, errors="coerce", utc=True)
+
+
+def feature_columns(df):
+    """Model features = everything after the id/label columns of features.csv."""
+    return [c for c in df.columns if c not in ("user_id", "source", "country", "label")]
+
+
+# heavy-tailed, non-negative features get log1p before standardizing (trees are unaffected by this)
+LOG_FEATURES = ["tweets_per_day", "gap_mean_hours", "gap_std_hours", "followers_per_friend",
+                "statuses_per_follower", "mean_tweet_len"]
+
+
+def make_lr(feats):
+    prep = ColumnTransformer([("log", FunctionTransformer(np.log1p), [c for c in feats if c in LOG_FEATURES])],
+                             remainder="passthrough")
+    order = [c for c in feats if c in LOG_FEATURES] + [c for c in feats if c not in LOG_FEATURES]
+    return Pipeline([("prep", prep), ("scale", StandardScaler()),
+                     ("clf", LogisticRegression(class_weight="balanced", max_iter=2000))]), order

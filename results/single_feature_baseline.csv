@@ -1,0 +1,19 @@
+feature,bot vs all humans,bot vs E13 humans,bot vs American humans,flag_above_95
+mention_rate,0.9889,0.9861,0.9836,True
+reply_rate,0.9827,0.9775,0.9841,True
+retweet_rate,0.9756,0.9783,0.9696,True
+url_rate,0.9419,0.9322,0.9498,False
+share_utc_00_06,0.8744,0.83,0.9715,True
+hashtag_rate,0.8454,0.951,0.7691,True
+gap_mean_hours,0.8301,0.8946,0.8155,False
+tweets_per_day,0.8301,0.8946,0.8155,False
+statuses_per_follower,0.821,0.7532,0.7338,False
+duplicate_text_rate,0.7706,0.7981,0.7121,False
+gap_std_hours,0.7462,0.8324,0.744,False
+burstiness,0.7266,0.7544,0.7744,False
+followers_per_friend,0.7192,0.7855,0.6889,False
+share_utc_18_24,0.7189,0.6248,0.8072,False
+share_utc_12_18,0.7189,0.6755,0.813,False
+share_utc_06_12,0.7189,0.6416,0.7319,False
+mean_tweet_len,0.7189,0.6845,0.8058,False
+has_geo_rate,0.7189,0.595,0.5952,False

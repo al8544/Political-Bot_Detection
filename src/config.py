@@ -33,3 +33,28 @@ IT_LOCATION_RE = (r"\b(?:Ital(?:ia|y)|Roma|Rome|Milano|Torino|Napoli|Firenze|Liv
 US_TIMEZONE_SUBSTRING = "US & Canada"
 IT_TIMEZONE = "Rome"
 IT_LANG = "it"
+
+# ---- cross-source bias test (06-09) ----
+RESULTS = ROOT / "results"
+FEATURES_PATH = PROCESSED / "features.csv"
+RANDOM_SEED = 42
+TEST_FRACTION = 0.3                      # 07: 70/30 split per population
+CV_FOLDS = 5                             # 08 tree depth CV, 09 human-vs-human CV
+TREE_DEPTHS = [2, 3, 4, 5, 6, 8, 10]     # 08: max_depth grid, picked by CV on the training set only
+TREE_CV_SCORING = "roc_auc"
+SINGLE_FEATURE_FLAG = 0.95               # 09: flag single-feature accuracy above this
+MIN_GAP_WINDOW_DAYS = 1 / 24             # 06: tweets_per_day uses at least a 1-hour span
+HOUR_BLOCKS = 4                          # 06: UTC hour blocks of 24/HOUR_BLOCKS hours
+
+# 06: fields NOT used for features, and why (also written to results/excluded_fields.csv)
+EXCLUDED_FIELDS = {
+    "retweeted_status_id": "E13 stores it 100% null (retweets only visible in the text); genuine/bots use 0 for none. Retweets are derived from text 'RT @' instead, identically for all sources.",
+    "num_urls": "Disagrees with the tweet text by source (genuine undercounts: 0.19 vs 0.31 per tweet in text; agreement 84% genuine, 94% E13, 99% bots). URLs derived from text instead.",
+    "num_hashtags / num_mentions": "Agree with the text in all sources (98-100%), but derived from text with the same regex as URLs so all rate features come from one field.",
+    "retweet_count / favorite_count / reply_count": "Depend on crawl date and API version (reply_count is 100% zero in cresci-2017 and 92% null in E13).",
+    "truncated, contributors, favorited, retweeted, possibly_sensitive": "100% null, or absent from E13.",
+    "source (client app)": "Not requested; client-app strings differ by era (2007-2015) so would proxy collection date.",
+    "created_at / timestamp / crawled_at as calendar dates, account created_at": "Excluded by design: no calendar-date or account-age features.",
+    "location, time_zone, lang, utc_offset, place, geo": "Excluded by design: no location fields (geo is used only as the has_geo rate you asked for).",
+    "'local' hour": "Not available without location fields; hour blocks use UTC for every source (see decisions.md).",
+}

@@ -1,0 +1,10 @@
+field,reason
+retweeted_status_id,"E13 stores it 100% null (retweets only visible in the text); genuine/bots use 0 for none. Retweets are derived from text 'RT @' instead, identically for all sources."
+num_urls,"Disagrees with the tweet text by source (genuine undercounts: 0.19 vs 0.31 per tweet in text; agreement 84% genuine, 94% E13, 99% bots). URLs derived from text instead."
+num_hashtags / num_mentions,"Agree with the text in all sources (98-100%), but derived from text with the same regex as URLs so all rate features come from one field."
+retweet_count / favorite_count / reply_count,Depend on crawl date and API version (reply_count is 100% zero in cresci-2017 and 92% null in E13).
+"truncated, contributors, favorited, retweeted, possibly_sensitive","100% null, or absent from E13."
+source (client app),Not requested; client-app strings differ by era (2007-2015) so would proxy collection date.
+"created_at / timestamp / crawled_at as calendar dates, account created_at",Excluded by design: no calendar-date or account-age features.
+"location, time_zone, lang, utc_offset, place, geo",Excluded by design: no location fields (geo is used only as the has_geo rate you asked for).
+'local' hour,Not available without location fields; hour blocks use UTC for every source (see decisions.md).

@@ -36,3 +36,34 @@ Only code, docs, account-level tables, charts and summary tables. `data/raw/`, t
 
 ## D9. Parquet if available, else CSV
 `pyarrow` is optional. The CSV fallback is what the committed numbers were produced with.
+
+## D10. Derive retweet/URL/hashtag/mention features from tweet text, not precomputed columns
+The source-artifact check (`results/source_artifact_*.csv`) found `retweeted_status_id` is 100% null in E13 (retweets only visible as "RT @" in the text) and `num_urls` disagrees with the text by source (84% agreement in genuine, 94% E13, 99% bots). Replies use `in_reply_to_status_id > 0`, which is coded identically in all three.
+**Why:** a feature stored differently by source would let a model learn the source's storage format instead of behaviour. Full list of excluded fields and reasons: `results/excluded_fields.csv`, `config.EXCLUDED_FIELDS`.
+
+## D11. Hour-of-day blocks use UTC
+Four 6-hour UTC blocks for every source. "Local" time would need `time_zone`/`utc_offset`/location, which we excluded. The dataset's `timestamp` column appears to be Italian local time even for the American accounts (UTC+1/+2 in the sample rows we inspected), so it is not local either.
+**Why:** one uniform clock. Consequence: the blocks encode time zone, and show up as the top human-vs-human feature (D16).
+
+## D12. Feature definitions
+Window = account's most recent 200 tweets; accounts with >= 20 tweets only. 18 features: tweets per day (span floored at 1 hour), mean/std of gaps in hours, burstiness (sigma-mu)/(sigma+mu), four UTC hour-block shares, retweet / reply / mention / URL / hashtag rates (share of tweets), duplicate-text rate (share of non-null tweets repeating another tweet's exact text in the window), mean tweet length (HTML-unescaped), has_geo rate, followers/friends and statuses/followers ratios (+1 smoothing: (followers+1)/(friends+1), statuses/(followers+1)). Tweets with null text (0.5% of genuine) count for rates of non-text features and are skipped for text features. Heavy-tailed features get log1p before standardizing in the logistic model (trees are unaffected).
+**Why:** requested list; smoothing avoids division by zero (30-39% of bots have 0 followers/friends).
+
+## D13. Splits
+Random 70/30 by account within each population, seed 42 (`config.RANDOM_SEED`), not stratified by country. Both models share the bot split.
+**Why:** as specified; accounts never appear in two sets.
+
+## D14. Model settings; no tuning
+Logistic regression: standardized features, `class_weight="balanced"`, default C. Tree: `class_weight="balanced"`, `max_depth` from {2,3,4,5,6,8,10} chosen by 5-fold CV ROC-AUC on the training set only. Decision threshold 0.5 everywhere. Nothing was changed after seeing the cross-source results.
+**Why:** the test is about transfer, so we avoid giving any model an advantage.
+
+## D15. "Unseen" evaluation uses all accounts of the other human source
+Model A is scored on all 1,079 American humans, Model B on all 1,456 Italian humans (train and test splits alike), since the model never saw any of them.
+**Why:** larger sample for the false-positive rate.
+
+## D16. Bias-check conventions
+Human-vs-human: logistic regression, 5-fold stratified CV, ROC-AUC; top features by absolute standardized coefficient; a supplementary run without the UTC hour blocks. Single-feature baseline: best one-threshold accuracy in either direction fit on all accounts (optimistic), flagged above 95%. Top-10 lists count only features with non-zero importance (the tuned trees are depth 2-3).
+**Why:** simplest diagnostics that answer each question; zero-importance features are not "top".
+
+## D17. What is committed from the bias test
+`data/processed/features.csv` (account-level, 0.8 MB) and everything in `results/`. No `data/raw/` files.

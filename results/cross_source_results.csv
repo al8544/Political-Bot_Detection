@@ -1,0 +1,5 @@
+model,classifier,train,tree_max_depth,n_train,n_own_test,own_precision,own_recall,own_f1,own_false_positive_rate,own_roc_auc,bot_test_n,bot_test_pct_caught,unseen_source,unseen_n,unseen_pct_correct_human,unseen_false_positive_rate
+A,logistic,bot_train + E13 train,,1712,735,0.9766,0.9799,0.9782,1.6018,0.9946,298,97.9866,us_human,1079,89.2493,10.7507
+A,tree,bot_train + E13 train,2,1712,735,0.9865,0.9799,0.9832,0.9153,0.9848,298,97.9866,us_human,1079,98.2391,1.7609
+B,logistic,bot_train + American train,,1448,622,0.9897,0.9698,0.9797,0.9259,0.9941,298,96.9799,it_human,1456,95.5357,4.4643
+B,tree,bot_train + American train,3,1448,622,0.9833,0.9866,0.9849,1.5432,0.99,298,98.6577,it_human,1456,86.8819,13.1181
