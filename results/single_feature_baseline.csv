@@ -17,3 +17,6 @@ share_utc_12_18,0.7189,0.6755,0.813,False
 share_utc_06_12,0.7189,0.6416,0.7319,False
 mean_tweet_len,0.7189,0.6845,0.8058,False
 has_geo_rate,0.7189,0.595,0.5952,False
+hour_entropy,0.7189,0.725,0.7034,False
+max_6h_share,0.7189,0.595,0.6425,False
+active_hours,0.7189,0.662,0.7783,False

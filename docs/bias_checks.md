@@ -1,8 +1,10 @@
 # Bias checks
 
-Result of each check, as it came out (run `python run_all.py`; code in `src/06`-`09`, outputs in `results/`, plain-language read in [results/summary.md](../results/summary.md), choices in [decisions.md](decisions.md) D10-D17). Nothing was tuned or changed after seeing these results.
+Result of each check, as it came out (run `python run_all.py`; code in `src/06`-`09`, outputs in `results/`, plain-language read in [results/summary.md](../results/summary.md), choices in [decisions.md](decisions.md) D10-D23). Nothing was tuned or changed after seeing results. Round 2 repeated everything over 20 random splits and added the shape-time features; round-1 single-split numbers (seed 42) are superseded and noted where they differed.
 
-## 0. Source-artifact check (06_features.py)
+Notation: "mean [2.5%, 97.5%]" = mean and 2.5th-97.5th percentile over the 20 splits (seeds 0-19). This is split-to-split variation on the same accounts, not a confidence interval. Feature sets: **a** = round-1 features (UTC hour blocks); **b** = UTC blocks replaced by `hour_entropy`, `max_6h_share`, `active_hours`; **c** = b without `hashtag_rate`; **d** = c without `mention_rate`, `reply_rate`, `retweet_rate`.
+
+## 0. Source-artifact check (06_features.py) — unchanged from round 1
 Compared % null / empty / zero for every field used, per source, plus how retweets and replies are marked (`results/source_artifact_check.csv`, `source_artifact_agreement.csv`, `excluded_fields.csv`).
 
 | Finding | genuine | bots | E13 |
@@ -15,48 +17,65 @@ Compared % null / empty / zero for every field used, per source, plus how retwee
 | text null | 0.5% | 0.01% | 0.04% |
 | `reply_count` | 100% zero | 100% zero | 92% null |
 
-**Result:** retweet marker and URL count are stored differently by source, so no feature uses them; retweets, URLs, hashtags and mentions are all derived from the tweet text with the same regexes for every source. Replies use `in_reply_to_status_id`, which is coded the same way in all three. Full exclusion list with reasons: `results/excluded_fields.csv`.
+**Result:** retweet marker and URL count are stored differently by source, so no feature uses them; retweets, URLs, hashtags and mentions come from the tweet text with the same regexes for every source. Replies use `in_reply_to_status_id`.
 
 ## 1. Features (06_features.py)
-3,526 accounts (991 bot, 1,456 it_human, 1,079 us_human) with at least 20 tweets in their latest 200; 18 features; `data/processed/features.csv`. No missing values.
+3,526 accounts (991 bot, 1,456 it_human, 1,079 us_human) with at least 20 tweets in their latest 200; 21 feature columns (18 round-1 features + 3 shape-time features) in `data/processed/features.csv`, no missing values. Round-1 columns are byte-for-byte unchanged. Medians of the new features are similar across sources: `hour_entropy` 3.96 / 3.81 / 3.87 (bot / Italian / American), `max_6h_share` 0.50 / 0.51 / 0.52, `active_hours` 18 / 18 / 19.
 
 ## 2. Splits (07_splits.py)
-Seed 42, 70/30 by account within each population: bot 693/298, E13 1,019/437, American 755/324 (`results/splits.csv`).
+20 seeds (0-19), 70/30 by account within each population: bot 693/298, E13 1,019/437, American 755/324 (`results/splits.csv`, long format with a `seed` column).
 
-## 3. Cross-source models (08_cross_source.py)
-Tuned tree depth: Model A 2, Model B 3.
+## 3. Cross-source models (08_cross_source.py), 20 splits x 4 feature sets
+Full table with all metrics and ranges: `results/cross_source_results.csv`; per split: `cross_source_by_split.csv`.
 
-| Model | Classifier | Own F1 | Own ROC-AUC | Bots caught (298) | Own-human FP rate | Unseen humans correct | Unseen FP rate |
-|---|---|---|---|---|---|---|---|
-| A (bot + E13) | logistic | 0.978 | 0.995 | 98.0% | 1.6% | 89.2% (US, n=1,079) | 10.8% |
-| A | tree | 0.983 | 0.985 | 98.0% | 0.9% | 98.2% | 1.8% |
-| B (bot + American) | logistic | 0.980 | 0.994 | 97.0% | 0.9% | 95.5% (E13, n=1,456) | 4.5% |
-| B | tree | 0.985 | 0.990 | 98.7% | 1.5% | 86.9% | 13.1% |
+**False-positive rate on ALL accounts of the human source the model never saw (%):**
 
-Full table: `results/cross_source_results.csv`. The own-test recall and the shared-bot-test "% caught" are the same 298 bots by construction.
-**Result:** within-source performance is near-identical (F1 about 0.98); false positives on the unseen human source are higher than on the model's own humans in all four cases (1.8-13.1% vs 0.9-1.6%), and which source transfers better flips between logistic and tree.
+| Set | A logistic (tested on American) | A tree | B logistic (tested on Italian) | B tree |
+|---|---|---|---|---|
+| a | 11.9 [7.7, 18.4] | 3.3 [0.3, 17.9] | 6.6 [4.6, 8.8] | 3.1 [0.6, 16.0] |
+| b | 6.2 [4.3, 8.1] | 3.0 [0.3, 15.8] | 1.4 [0.9, 2.5] | 1.7 [0.5, 3.2] |
+| c | 5.3 [4.1, 7.1] | 1.3 [0.3, 2.0] | 2.5 [1.8, 3.7] | 1.7 [0.5, 2.6] |
+| d | 14.9 [9.9, 20.1] | 1.2 [0.5, 2.8] | 27.3 [24.2, 30.9] | 7.2 [5.0, 9.8] |
+
+**Bots caught (same 298-bot test set per split) %:** a 97.4-98.3, b 97.4-97.9, c 97.4-97.9, d 95.5-96.8 (means; ranges in the csv).
+**False-positive rate on the model's own human test set %:** a 0.5-1.5, b 0.9-1.6, c 0.9-1.8, d 0.8 (B tree) to 6.2 (A logistic).
+**Own-test F1:** a 0.981-0.984, b 0.978-0.981, c 0.978-0.981, d 0.935 (A logistic), 0.967 (A tree), 0.956 (B logistic), 0.979 (B tree). **Own-test ROC-AUC:** logistic 0.995-0.998 in a-c (0.970 / 0.975 in d), trees 0.984-0.989 in a-c (0.978 / 0.982 in d).
+**Tree depth chosen (mean):** a 2.6/2.6 (A/B), b 2.4/2.6, c 2.0/2.4, d 3.0/3.0.
+
+**Paired change in unseen-human FPR, percentage points (same split), mean [2.5%, 97.5%]; splits better/worse of 20** (`fpr_change_between_sets.csv`):
+
+| Change | A logistic | A tree | B logistic | B tree |
+|---|---|---|---|---|
+| b vs a | -5.7 [-11.6, -2.4] (20/0) | -0.2 [-11.5, +9.4] (4/3) | -5.2 [-6.7, -3.5] (20/0) | -1.4 [-14.5, +1.8] (8/9) |
+| c vs b | -0.9 [-1.5, -0.1] (20/0) | -1.8 [-14.4, +1.0] (8/8) | +1.1 [+0.6, +1.7] (0/20) | 0.0 [-1.2, +1.2] (3/6) |
+| d vs c | +9.6 [+5.3, +14.3] (0/20) | 0.0 [-1.6, +1.8] (9/11) | +24.7 [+21.8, +27.5] (0/20) | +5.5 [+3.0, +8.7] (0/20) |
+| c vs a | -6.6 [-12.2, -3.0] (20/0) | -2.0 [-17.1, +0.9] (7/9) | -4.0 [-5.9, -2.1] (20/0) | -1.4 [-14.5, +1.8] (8/9) |
+| d vs a | +3.0 [-3.7, +8.0] (3/17) | -2.0 [-16.8, +1.9] (11/9) | +20.7 [+17.6, +23.5] (0/20) | +4.2 [-8.2, +8.6] (1/19) |
+
+(The two counts are splits with a lower / higher false-positive rate after the change; splits with an equal rate are in neither.)
+
+**Result:** the UTC-to-shape swap lowered logistic false positives by 5-6 points in all 20 splits; hashtag removal had small, opposite-signed effects on A and B; removing the three interaction rates raised unseen-human false positives sharply for every classifier except Model A's tree (no change). Tree results are unstable across splits (ranges up to 18%). Round-1 single-split tree values (A 1.8%, B 13.1%, seed 42) fall inside these ranges; the round-1 reading that trees reverse the logistic ranking is withdrawn.
 
 ## 4. Human vs human (09_bias_checks.py)
-Logistic regression, E13 vs American, 5-fold CV: **ROC-AUC 0.963 (+/- 0.013)**. Top 5 (standardized coefficient, positive = American): `share_utc_00_06` +2.06, `share_utc_18_24` -1.15, `mean_tweet_len` -0.81, `followers_per_friend` +0.79, `share_utc_12_18` -0.70.
-Supplementary, without the UTC hour-block features: AUC 0.861 (+/- 0.018); top: `followers_per_friend` +0.98, `mean_tweet_len` -0.87, `hashtag_rate` -0.68, `url_rate` +0.58, `statuses_per_follower` +0.56.
-**Result:** the two human populations are easy to tell apart, mainly by time of day (time zone), and still fairly easy without it.
+Logistic regression, E13 vs American humans (1,456 vs 1,079), 5-fold CV repeated with 20 different fold assignments. The range here reflects fold randomness only (the accounts are the same), so it is narrow.
+
+| Set | ROC-AUC mean [2.5%, 97.5%] | Top 5 features (coefficient, positive = American; fit on all humans) |
+|---|---|---|
+| a (UTC blocks) | 0.962 [0.961, 0.963] | share_utc_00_06 +2.06, share_utc_18_24 -1.15, mean_tweet_len -0.81, followers_per_friend +0.79, share_utc_12_18 -0.70 |
+| b (shape time) | 0.869 [0.868, 0.871] | followers_per_friend +0.93, mean_tweet_len -0.84, active_hours +0.80, hashtag_rate -0.69, url_rate +0.58 |
+| c (b - hashtag_rate) | 0.857 [0.855, 0.859] | mean_tweet_len -1.20, followers_per_friend +1.02, active_hours +0.76, url_rate +0.66, statuses_per_follower +0.56 |
+
+**Result:** removing the clock-based features drops the human-vs-human AUC by 0.09, but the two populations remain clearly distinguishable (0.86-0.87). `active_hours` and `hour_entropy` depend on how many tweets are in the window, so part of that signal may be posting volume.
 
 ## 5. Single-feature baseline (09_bias_checks.py)
-Best accuracy of one threshold, bot vs all humans (majority-class baseline 0.719); also vs each human source (`results/single_feature_baseline.csv`).
+Best accuracy of one threshold per feature (fit on all accounts, so optimistic), bot vs all humans (majority-class baseline 0.719), vs E13, vs American. Unchanged for round-1 features: `mention_rate` 98.9%, `reply_rate` 98.3%, `retweet_rate` 97.6% are flagged (>95%), plus `share_utc_00_06` (97.1% vs American only) and `hashtag_rate` (95.1% vs E13 only); `url_rate` 94.2% (95.0% vs American, not above 0.95).
+New shape-time features: `hour_entropy` at most 72.5%, `max_6h_share` 64.3%, `active_hours` 77.8% (best case across comparisons), none flagged. Full table (21 features): `results/single_feature_baseline.csv`.
+**Result:** the time-zone-independent features are not shortcuts on their own.
 
-| Feature | vs all humans | vs E13 | vs American | Flag >95% |
-|---|---|---|---|---|
-| mention_rate | 98.9% | 98.6% | 98.4% | yes |
-| reply_rate | 98.3% | 97.8% | 98.4% | yes |
-| retweet_rate | 97.6% | 97.8% | 97.0% | yes |
-| url_rate | 94.2% | 93.2% | 95.0% | no (0.950 vs American is not above 0.95) |
-| share_utc_00_06 | 87.4% | 83.0% | **97.1%** | yes (American only) |
-| hashtag_rate | 84.5% | **95.1%** | 76.9% | yes (E13 only) |
-
-The other 12 features reach at most 90% in any comparison (best: `gap_mean_hours` / `tweets_per_day`, 89.5% vs E13). Thresholds are fit on all accounts, so these are optimistic upper bounds.
-**Result:** flagged: `mention_rate`, `reply_rate`, `retweet_rate` (the bot family barely interacts), plus two source-specific shortcuts, `share_utc_00_06` (American only) and `hashtag_rate` (E13 only).
-
-## 6. Top features, Model A vs B (09_bias_checks.py)
-Logistic (standardized coefficient, `*` = in both top 10): A: reply_rate -2.69*, mention_rate -1.76*, hashtag_rate -1.53, retweet_rate -1.32*, url_rate -0.99*, followers_per_friend +0.38, gap_mean_hours -0.38, gap_std_hours -0.37*, statuses_per_follower -0.36*, tweets_per_day +0.34*. B: reply_rate -1.74*, mention_rate -1.49*, retweet_rate -1.08*, share_utc_00_06 -1.03, tweets_per_day -0.99*, mean_tweet_len +0.96, url_rate -0.91*, gap_std_hours -0.84*, share_utc_18_24 +0.70, statuses_per_follower -0.63*. Shared (7): reply, mention, retweet, url rates, gap_std_hours, statuses_per_follower, tweets_per_day (note `tweets_per_day` has opposite signs).
-Tree importance (only non-zero counted; depth-2/3 trees): A: mention_rate 0.988, hashtag_rate 0.012. B: reply_rate 0.971, mention_rate 0.012, gap_std_hours 0.011, share_utc_00_06 0.006. Shared: `mention_rate` only.
-**Result:** the logistic models agree on the interaction-rate features but diverge on shortcuts: A uses `hashtag_rate`, B uses `share_utc_00_06` and `mean_tweet_len`. Full table: `results/top_features.csv`.
+## 6. Top features, Model A vs B across the 20 splits (09_bias_checks.py)
+`results/top_features.csv`: for each feature set and classifier, in how many of 20 splits each feature is in the top 10 of Model A, of Model B, and of both in the same split (logistic: |standardized coefficient|; tree: importance, zero-importance features not counted).
+- **Set a, logistic:** `mention_rate`, `reply_rate`, `url_rate` in both models' top 10 in 20/20 splits, `retweet_rate` 19/20, `mean_tweet_len` 17/20; `share_utc_00_06` is in Model B's top 10 in 20/20 but Model A's in only 10/20 (weight -1.16 for B, +0.27 for A).
+- **Set a, tree:** `mention_rate` leads in 20/20 (A) and 17/20 (B); `hashtag_rate` in A's top 10 in 18/20 splits and never in B's; `share_utc_00_06` in B's in 20/20 and A's in 5/20.
+- **Set b, logistic:** `mention_rate`, `reply_rate`, `retweet_rate`, `url_rate` in both in 20/20; `hashtag_rate` in A's 20/20 and B's 13/20.
+- **Set d, logistic:** `active_hours`, `burstiness`, `gap_mean_hours`, `hour_entropy`, `tweets_per_day`, `url_rate` in both in 20/20 splits. **Set d, tree:** `url_rate` in both in 20/20.
+**Result:** the interaction rates dominate both logistic models whenever they are available; each model's population-specific shortcut (`share_utc_00_06` for B, `hashtag_rate` for A) shows up in only one of the two.

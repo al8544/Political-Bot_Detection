@@ -37,7 +37,7 @@ def parse_twitter_dt(s):
 
 
 def feature_columns(df):
-    """Model features = everything after the id/label columns of features.csv."""
+    """All feature columns of features.csv (everything except the id/label columns)."""
     return [c for c in df.columns if c not in ("user_id", "source", "country", "label")]
 
 
@@ -52,3 +52,13 @@ def make_lr(feats):
     order = [c for c in feats if c in LOG_FEATURES] + [c for c in feats if c not in LOG_FEATURES]
     return Pipeline([("prep", prep), ("scale", StandardScaler()),
                      ("clf", LogisticRegression(class_weight="balanced", max_iter=2000))]), order
+
+
+def feature_sets(df):
+    """The four feature sets compared in 08/09: a (UTC blocks), b (shape time features), c (b - hashtag), d (c - interaction rates)."""
+    allc = feature_columns(df)
+    a = [c for c in allc if c not in config.SHAPE_TIME_FEATURES]
+    b = [c for c in allc if c not in config.UTC_BLOCK_FEATURES]
+    c = [x for x in b if x != "hashtag_rate"]
+    d = [x for x in c if x not in ("mention_rate", "reply_rate", "retweet_rate")]
+    return {"a": a, "b": b, "c": c, "d": d}

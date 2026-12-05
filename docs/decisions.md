@@ -41,7 +41,7 @@ Only code, docs, account-level tables, charts and summary tables. `data/raw/`, t
 The source-artifact check (`results/source_artifact_*.csv`) found `retweeted_status_id` is 100% null in E13 (retweets only visible as "RT @" in the text) and `num_urls` disagrees with the text by source (84% agreement in genuine, 94% E13, 99% bots). Replies use `in_reply_to_status_id > 0`, which is coded identically in all three.
 **Why:** a feature stored differently by source would let a model learn the source's storage format instead of behaviour. Full list of excluded fields and reasons: `results/excluded_fields.csv`, `config.EXCLUDED_FIELDS`.
 
-## D11. Hour-of-day blocks use UTC
+## D11. Hour-of-day blocks use UTC (round 1; the blocks are now feature set a only, see D18)
 Four 6-hour UTC blocks for every source. "Local" time would need `time_zone`/`utc_offset`/location, which we excluded. The dataset's `timestamp` column appears to be Italian local time even for the American accounts (UTC+1/+2 in the sample rows we inspected), so it is not local either.
 **Why:** one uniform clock. Consequence: the blocks encode time zone, and show up as the top human-vs-human feature (D16).
 
@@ -49,7 +49,7 @@ Four 6-hour UTC blocks for every source. "Local" time would need `time_zone`/`ut
 Window = account's most recent 200 tweets; accounts with >= 20 tweets only. 18 features: tweets per day (span floored at 1 hour), mean/std of gaps in hours, burstiness (sigma-mu)/(sigma+mu), four UTC hour-block shares, retweet / reply / mention / URL / hashtag rates (share of tweets), duplicate-text rate (share of non-null tweets repeating another tweet's exact text in the window), mean tweet length (HTML-unescaped), has_geo rate, followers/friends and statuses/followers ratios (+1 smoothing: (followers+1)/(friends+1), statuses/(followers+1)). Tweets with null text (0.5% of genuine) count for rates of non-text features and are skipped for text features. Heavy-tailed features get log1p before standardizing in the logistic model (trees are unaffected).
 **Why:** requested list; smoothing avoids division by zero (30-39% of bots have 0 followers/friends).
 
-## D13. Splits
+## D13. Splits (round 1 used seed 42; round 2 uses 20 seeds, see D20)
 Random 70/30 by account within each population, seed 42 (`config.RANDOM_SEED`), not stratified by country. Both models share the bot split.
 **Why:** as specified; accounts never appear in two sets.
 
@@ -67,3 +67,25 @@ Human-vs-human: logistic regression, 5-fold stratified CV, ROC-AUC; top features
 
 ## D17. What is committed from the bias test
 `data/processed/features.csv` (account-level, 0.8 MB) and everything in `results/`. No `data/raw/` files.
+
+## D18. Replace UTC hour blocks with time-zone-independent shape features (round 2)
+`hour_entropy` (Shannon entropy in bits of the 24-bin UTC hour histogram), `max_6h_share` (largest share of the account's tweets in any of the 24 circular 6-hour windows) and `active_hours` (number of distinct hours of day with at least one tweet). All three are unchanged if the histogram is circularly shifted, i.e. by a different time zone. Gap and burstiness features are untouched. `features.csv` keeps the UTC blocks too (round-1 columns are unchanged) so set (a) stays reproducible; sets are defined in `config.py` / `common.feature_sets`.
+**Why:** round 1 showed the UTC blocks were the top human-vs-human feature (AUC 0.962) and a source-specific shortcut. **Limitation:** all three depend on window size (20-200 tweets): fewer tweets, fewer active hours and lower entropy.
+
+## D19. Four feature sets for the shortcut ablation
+(a) round-1 features; (b) UTC blocks swapped for the shape features; (c) b without `hashtag_rate`; (d) c without `mention_rate`, `reply_rate`, `retweet_rate`. Each is evaluated with identical models and settings (D14).
+**Why:** isolate one suspected shortcut at a time. An ablation shows what changes when a feature is removed, not why; other features can substitute for it.
+
+## D20. Repeat everything over 20 splits; report mean and 2.5-97.5 percentile range
+Seeds 0-19 (`config.SPLIT_SEEDS`); each seed gives a new 70/30 split per population and also seeds the tree's CV folds and tie-breaking. Paired differences between feature sets use the same split. Human-vs-human uses 20 different CV fold assignments. The range is the 2.5th-97.5th percentile across the 20 runs (with 20 values this is close to min-max).
+**Why:** one split gave misleading tree results in round 1 (Model B's tree false-positive rate: 13.1% on seed 42 vs mean 3.1%, range 0.6-16.0%). **Limitation:** the splits reuse the same accounts, so the range reflects split noise only, not sampling uncertainty of the populations.
+
+## D21. Round-1 conclusion withdrawn
+Round 1 said logistic regression and trees disagree about which training population is fairer. With 20 splits trees A vs B are indistinguishable (3.3% vs 3.1%, both with ranges up to 16-18%), while logistic Model A (Italian-trained) is consistently worse on unseen humans than Model B in sets (a)-(c). The earlier statement came from a single split.
+
+## D22. Top-feature reporting across splits
+For each feature set and classifier, count the splits (of 20) in which a feature is in the model's top 10, for A, for B and for both in the same split; mean weight is averaged over all splits with absent features counted as 0. Zero-importance tree features are never "top".
+**Why:** a single split's top 10 is unstable for tiny trees.
+
+## D23. What is committed (round 2)
+`data/processed/features.csv` (21 feature columns, ~0.9 MB) and everything in `results/` (largest: `splits.csv`, `cross_source_by_split.csv` and `model_feature_weights_by_split.csv`, each a few MB at most). Nothing under `data/raw/`.

@@ -1,3 +1,4 @@
-feature_set,n_it_human,n_us_human,roc_auc_mean,roc_auc_std,top5_features (coef >0 pushes toward US)
-all features,1456,1079,0.9626,0.0134,share_utc_00_06 (+2.06); share_utc_18_24 (-1.15); mean_tweet_len (-0.81); followers_per_friend (+0.79); share_utc_12_18 (-0.70)
-supplementary: without UTC hour-block features,1456,1079,0.8605,0.0177,followers_per_friend (+0.98); mean_tweet_len (-0.87); hashtag_rate (-0.68); url_rate (+0.58); statuses_per_follower (+0.56)
+feature_set,description,n_it_human,n_us_human,roc_auc_mean,roc_auc_lo,roc_auc_hi,top5_features (coef >0 pushes toward US; fit on all humans)
+a,current features (UTC hour blocks),1456,1079,0.9618,0.9609,0.9628,share_utc_00_06 (+2.06); share_utc_18_24 (-1.15); mean_tweet_len (-0.81); followers_per_friend (+0.79); share_utc_12_18 (-0.70)
+b,"UTC hour blocks replaced by hour_entropy, max_6h_share, active_hours",1456,1079,0.8693,0.8676,0.8711,followers_per_friend (+0.93); mean_tweet_len (-0.84); active_hours (+0.80); hashtag_rate (-0.69); url_rate (+0.58)
+c,(b) without hashtag_rate,1456,1079,0.8568,0.855,0.8588,mean_tweet_len (-1.20); followers_per_friend (+1.02); active_hours (+0.76); url_rate (+0.66); statuses_per_follower (+0.56)

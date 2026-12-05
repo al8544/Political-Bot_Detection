@@ -1,8 +1,9 @@
 """Bias checks. Outputs in results/: human_vs_human.csv, single_feature_baseline.csv, top_features.csv.
 
-1. Human vs human: can the features tell E13 (IT) humans from American humans? (5-fold CV logistic regression)
-2. Single-feature baseline: best accuracy of one threshold per feature for bot vs human.
-3. Top 10 features of Model A and Model B side by side (logistic |coef| and tree importance).
+1. Human vs human: can the features tell E13 (IT) humans from American humans? 5-fold CV logistic regression,
+   repeated with 20 different fold assignments (config.SPLIT_SEEDS), on feature sets a, b and c.
+2. Single-feature baseline: best accuracy of one threshold per feature for bot vs human (all 21 feature columns).
+3. Top-10 features of Model A and Model B: how often each feature is in the top 10 across the 20 splits.
 """
 import numpy as np
 import pandas as pd
@@ -26,25 +27,31 @@ def best_threshold_accuracy(x, y):
     return max(acc_hi[valid].max(), acc_lo[valid].max())
 
 
-def human_vs_human(f, feats):
+def human_vs_human(f):
     h = f[f["source"] != "bot"]
     y = (h["source"] == "us_human").astype(int)
-    cv = StratifiedKFold(config.CV_FOLDS, shuffle=True, random_state=config.RANDOM_SEED)
+    lo, hi = config.RANGE_PCT
     out = []
-    for name, cols in [("all features", feats),
-                       ("supplementary: without UTC hour-block features", [c for c in feats if not c.startswith("share_utc")])]:
+    for name, cols in common.feature_sets(f).items():
+        if name == "d":
+            continue  # asked for sets a (reference), b and c
         model, order = common.make_lr(cols)
-        auc = cross_val_score(model, h[cols], y, cv=cv, scoring="roc_auc")
+        aucs = [cross_val_score(model, h[cols], y, scoring="roc_auc",
+                                cv=StratifiedKFold(config.CV_FOLDS, shuffle=True, random_state=seed)).mean()
+                for seed in config.SPLIT_SEEDS]
         model.fit(h[cols], y)
         coef = pd.Series(model.named_steps["clf"].coef_[0], index=order)
         top = coef.reindex(coef.abs().sort_values(ascending=False).index).head(5)
-        out.append({"feature_set": name, "n_it_human": int((y == 0).sum()), "n_us_human": int((y == 1).sum()),
-                    "roc_auc_mean": auc.mean(), "roc_auc_std": auc.std(),
-                    "top5_features (coef >0 pushes toward US)": "; ".join(f"{k} ({v:+.2f})" for k, v in top.items())})
+        out.append({"feature_set": name, "description": config.FEATURE_SET_DESCRIPTIONS[name],
+                    "n_it_human": int((y == 0).sum()), "n_us_human": int((y == 1).sum()),
+                    "roc_auc_mean": np.mean(aucs), "roc_auc_lo": np.percentile(aucs, lo), "roc_auc_hi": np.percentile(aucs, hi),
+                    "top5_features (coef >0 pushes toward US; fit on all humans)": "; ".join(f"{k} ({v:+.2f})" for k, v in top.items())})
     res = pd.DataFrame(out)
     res.round(4).to_csv(config.RESULTS / "human_vs_human.csv", index=False)
-    print("1. HUMAN vs HUMAN (E13 vs American), 5-fold CV logistic regression")
-    print(res.round(3).T.to_string(header=False))
+    print(f"1. HUMAN vs HUMAN (E13 vs American), 5-fold CV logistic regression, {len(config.SPLIT_SEEDS)} fold assignments")
+    for _, r in res.iterrows():
+        print(f"  set {r['feature_set']} ({r['description']}): ROC-AUC {r['roc_auc_mean']:.3f} [{r['roc_auc_lo']:.3f}, {r['roc_auc_hi']:.3f}]")
+        print(f"      top 5: {r.iloc[-1]}")
 
 
 def single_feature(f, feats):
@@ -67,45 +74,38 @@ def single_feature(f, feats):
     print("Flagged (>95% in any comparison):", list(res.index[res["flag_above_95"]]) or "none")
 
 
-def top_features(feats):
-    w = pd.read_csv(config.RESULTS / "model_feature_weights.csv")
+def top_features():
+    w = pd.read_csv(config.RESULTS / "model_feature_weights_by_split.csv")
+    w["abs"] = w["weight"].abs()
+    w = w[w["abs"] > 0]  # a feature the model never uses (zero tree importance) is not "top"
+    w["rank"] = w.groupby(["seed", "feature_set", "model", "classifier"])["abs"].rank(ascending=False, method="first")
+    w["top10"] = w["rank"] <= 10
+    n = len(config.SPLIT_SEEDS)
     rows = []
-    for clf in ("logistic", "tree"):
-        tabs = {}
-        for m in ("A", "B"):
-            d = w[(w["model"] == m) & (w["classifier"] == clf)].set_index("feature")["weight"]
-            d = d.reindex(d.abs().sort_values(ascending=False).index)
-            d = d[d != 0]  # a feature the model never uses (zero tree importance) is not "top"
-            tabs[m] = pd.DataFrame({"rank": range(1, len(d) + 1), "value": d.values}, index=d.index)
-        top = {m: set(t.index[:10]) for m, t in tabs.items()}
-        get = lambda m, feat, col: tabs[m][col].get(feat, np.nan)
-        for feat in sorted(top["A"] | top["B"], key=lambda x: (np.nanmin([get("A", x, "rank"), get("B", x, "rank")]), x)):
-            rows.append({"classifier": clf, "feature": feat,
-                         "A_rank": get("A", feat, "rank"), "A_value": get("A", feat, "value"),
-                         "B_rank": get("B", feat, "rank"), "B_value": get("B", feat, "value"),
-                         "in_top10_of_both": feat in top["A"] and feat in top["B"]})
-        print(f"\n3. TOP 10 FEATURES, {clf} ({'standardized coefficient' if clf == 'logistic' else 'importance'}); * = in both models' top 10")
-        print(f"{'rank':>4}  {'Model A (bot + E13)':<34} {'Model B (bot + American)':<34}")
-        for i in range(10):
-            cells = []
-            for m in ("A", "B"):
-                t = tabs[m]
-                if i >= len(t):
-                    cells.append("-  (importance 0)")
-                    continue
-                feat, val = t.index[i], t["value"].iloc[i]
-                cells.append(f"{feat} ({val:+.3f}){' *' if feat in top['A'] and feat in top['B'] else ''}")
-            print(f"{i + 1:>4}  {cells[0]:<34} {cells[1]:<34}")
-        print(f"  in both top-10: {sorted(top['A'] & top['B'])}")
-    pd.DataFrame(rows).round(4).to_csv(config.RESULTS / "top_features.csv", index=False)
+    for (fs, clf, feat), d in w.groupby(["feature_set", "classifier", "feature"]):
+        top = {m: set(d.loc[d["top10"] & (d["model"] == m), "seed"]) for m in "AB"}
+        mean_w = d.groupby("model")["weight"].apply(lambda x: x.sum() / n)  # mean over all splits (absent = 0)
+        rows.append({"feature_set": fs, "classifier": clf, "feature": feat,
+                     "A_in_top10_of_20": len(top["A"]), "B_in_top10_of_20": len(top["B"]),
+                     "both_in_top10_same_split_of_20": len(top["A"] & top["B"]),
+                     "A_mean_weight": mean_w.get("A", 0.0), "B_mean_weight": mean_w.get("B", 0.0)})
+    res = pd.DataFrame(rows).sort_values(["feature_set", "classifier", "both_in_top10_same_split_of_20",
+                                           "A_in_top10_of_20"], ascending=[True, True, False, False])
+    res.round(4).to_csv(config.RESULTS / "top_features.csv", index=False)
+    print(f"\n3. TOP-10 FEATURES: in how many of {n} splits is each feature in the top 10 (|coef| for logistic, importance for tree)?")
+    for (fs, clf), d in res.groupby(["feature_set", "classifier"]):
+        if fs not in ("a", "b", "d"):
+            continue
+        print(f"\n  set {fs}, {clf}  (A / B / both in the same split)")
+        for _, r in d.head(8).iterrows():
+            print(f"    {r['feature']:<24} {r['A_in_top10_of_20']:>2} / {r['B_in_top10_of_20']:>2} / {r['both_in_top10_same_split_of_20']:>2}   mean weight A {r['A_mean_weight']:+.3f}  B {r['B_mean_weight']:+.3f}")
 
 
 def main():
     f = pd.read_csv(config.FEATURES_PATH)
-    feats = common.feature_columns(f)
-    human_vs_human(f, feats)
-    single_feature(f, feats)
-    top_features(feats)
+    human_vs_human(f)
+    single_feature(f, common.feature_columns(f))
+    top_features()
 
 
 if __name__ == "__main__":

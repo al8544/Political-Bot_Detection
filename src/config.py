@@ -37,7 +37,8 @@ IT_LANG = "it"
 # ---- cross-source bias test (06-09) ----
 RESULTS = ROOT / "results"
 FEATURES_PATH = PROCESSED / "features.csv"
-RANDOM_SEED = 42
+SPLIT_SEEDS = list(range(20))            # 07-09: every split-dependent number is repeated over these seeds
+RANGE_PCT = (2.5, 97.5)                  # reported "95% range" = these percentiles across the splits
 TEST_FRACTION = 0.3                      # 07: 70/30 split per population
 CV_FOLDS = 5                             # 08 tree depth CV, 09 human-vs-human CV
 TREE_DEPTHS = [2, 3, 4, 5, 6, 8, 10]     # 08: max_depth grid, picked by CV on the training set only
@@ -45,6 +46,17 @@ TREE_CV_SCORING = "roc_auc"
 SINGLE_FEATURE_FLAG = 0.95               # 09: flag single-feature accuracy above this
 MIN_GAP_WINDOW_DAYS = 1 / 24             # 06: tweets_per_day uses at least a 1-hour span
 HOUR_BLOCKS = 4                          # 06: UTC hour blocks of 24/HOUR_BLOCKS hours
+
+# Time features. UTC hour blocks encode the clock (time zone); the "shape" features do not.
+UTC_BLOCK_FEATURES = ["share_utc_00_06", "share_utc_06_12", "share_utc_12_18", "share_utc_18_24"]
+SHAPE_TIME_FEATURES = ["hour_entropy", "max_6h_share", "active_hours"]
+# 08/09 feature sets (built in common.feature_sets)
+FEATURE_SET_DESCRIPTIONS = {
+    "a": "current features (UTC hour blocks)",
+    "b": "UTC hour blocks replaced by hour_entropy, max_6h_share, active_hours",
+    "c": "(b) without hashtag_rate",
+    "d": "(c) without mention_rate, reply_rate, retweet_rate",
+}
 
 # 06: fields NOT used for features, and why (also written to results/excluded_fields.csv)
 EXCLUDED_FIELDS = {

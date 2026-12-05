@@ -1,0 +1,21 @@
+model,classifier,comparison,mean_change_pts,lo,hi,splits_improved,splits_worse
+A,logistic,b vs a,-5.714,-11.55,-2.4,20,0
+A,tree,b vs a,-0.236,-11.536,9.428,4,3
+B,logistic,b vs a,-5.196,-6.738,-3.45,20,0
+B,tree,b vs a,-1.387,-14.507,1.793,8,9
+A,logistic,c vs b,-0.871,-1.487,-0.137,20,0
+A,tree,c vs b,-1.793,-14.446,0.989,8,8
+B,logistic,c vs b,1.147,0.582,1.72,0,20
+B,tree,c vs b,0.034,-1.205,1.152,3,6
+A,logistic,d vs c,9.62,5.338,14.3,0,20
+A,tree,d vs c,-0.009,-1.576,1.837,9,11
+B,logistic,d vs c,24.749,21.755,27.464,0,20
+B,tree,d vs c,5.515,3.012,8.676,0,20
+A,logistic,c vs a,-6.585,-12.22,-2.991,20,0
+A,tree,c vs a,-2.03,-17.076,0.941,7,9
+B,logistic,c vs a,-4.049,-5.884,-2.126,20,0
+B,tree,c vs a,-1.353,-14.507,1.789,8,9
+A,logistic,d vs a,3.035,-3.73,8.019,3,17
+A,tree,d vs a,-2.039,-16.798,1.925,11,9
+B,logistic,d vs a,20.701,17.613,23.532,0,20
+B,tree,d vs a,4.162,-8.177,8.625,1,19
