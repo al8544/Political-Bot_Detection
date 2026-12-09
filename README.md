@@ -18,3 +18,16 @@ python run_all.py
 This downloads about 665 MB into `data/raw/` (skipped if already there), then writes everything to `data/processed/`.
 Needs roughly 6 GB of free disk and several minutes. `data/raw/` and the large cleaned tweet tables are git-ignored.
 Each script can also be run on its own, in order: `python src/01_download.py`, `src/02_load_clean.py`, and so on.
+
+## Bluesky pilot
+
+An exploratory pilot, kept separate from the main pipeline, in [`bluesky/`](bluesky/): it checks which of our features can be computed from Bluesky's public API (no auth) for 10 hand-picked accounts. Start with [`bluesky/feature_mapping.md`](bluesky/feature_mapping.md) (available fields, how the self-applied `bot` label appears, feature mapping); decisions in [docs/decisions.md](docs/decisions.md) D28.
+
+The raw API responses are **not** in the repo (`bluesky/raw/` is git-ignored). Re-fetch them, then compute the pilot features:
+
+```bash
+python bluesky/fetch.py bluesky/handles_pilot.txt   # profiles + latest 200 feed items, cached in bluesky/raw/
+python bluesky/features.py                          # writes bluesky/pilot_features.csv
+```
+
+This is not part of `run_all.py`, and nothing is collected at scale.
