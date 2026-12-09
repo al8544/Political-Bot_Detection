@@ -13,3 +13,5 @@ data/processed/*_users.*
 bluesky/raw/
 # Per-account Bluesky outputs (features, scores) stay local: not in the public repo
 bluesky/pilot_*.csv
+# Local handle list (names third-party accounts); format in handles_pilot.example.txt
+bluesky/handles_pilot.txt

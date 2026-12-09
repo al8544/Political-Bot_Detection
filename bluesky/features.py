@@ -12,7 +12,8 @@ Conventions
 - url_rate, duplicate_text_rate: over the account's own authored posts (a repost has no text); NaN if there are none.
 - hour_entropy, max_6h_share, active_hours: shared code src/common.shape_time_features on a fixed random sample of up to
   100 items (same size and seed as the main pipeline).
-Output: bluesky/pilot_features.csv. Run: python bluesky/features.py
+Reads the handles from the local bluesky/handles_pilot.txt (git-ignored).
+Output: bluesky/pilot_features.csv (git-ignored, per-account). Run: python bluesky/fetch.py && python bluesky/features.py
 """
 import json
 import sys
@@ -24,6 +25,7 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src"))
 import common  # noqa: E402  (shared time-feature code)
+from fetch import HANDLES_FILE, read_handles  # noqa: E402  (same local handle list as fetch.py)
 import config  # noqa: E402  (TIME_SAMPLE_SIZE / SEED, MIN_TWEETS_FOR_ACCOUNT)
 
 MENTION, LINK = "app.bsky.richtext.facet#mention", "app.bsky.richtext.facet#link"
@@ -78,7 +80,12 @@ def account_features(handle):
 
 
 def main():
-    handles = [p.name for p in sorted((HERE / "raw").iterdir()) if (p / "feed.json").exists()]
+    handles = []
+    for h in read_handles(HANDLES_FILE):  # the local, git-ignored list; format in handles_pilot.example.txt
+        if (HERE / "raw" / h / "feed.json").exists():
+            handles.append(h)
+        else:
+            print(f"no cache for one handle in {HANDLES_FILE.name}; run fetch.py first (skipped)")
     cols = ["handle", "n_items", "eligible", "bot_self_label", "other_label_vals", "tweets_per_day", "gap_mean_hours", "gap_std_hours",
             "burstiness", "retweet_rate", "reply_rate", "mention_rate", "url_rate", "duplicate_text_rate", "followers_per_friend",
             "statuses_per_follower", "hour_entropy", "max_6h_share", "active_hours", "mention_rate_explicit"]

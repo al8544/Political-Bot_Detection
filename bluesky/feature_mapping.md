@@ -1,19 +1,22 @@
 # Bluesky pilot: available fields and feature-set (c) mapping
 
-Exploratory only. Public API (`https://public.api.bsky.app`, no auth), 10 handles, up to 200 feed items each, cached in `bluesky/raw/` (git-ignored). Code: `fetch.py` (fetch + cache + retry on 429/5xx), `inspect_fields.py` (field exploration, reads the cache only), `features.py` (pilot features -> `pilot_features.csv`). No scale collection has been done.
+Exploratory only. Public API (`https://public.api.bsky.app`, no auth), 10 handles, up to 200 feed items each, cached in `bluesky/raw/` (git-ignored). Code: `fetch.py` (fetch + cache + retry on 429/5xx), `inspect_fields.py` (field exploration, reads the cache only), `features.py` (pilot features -> `pilot_features.csv`, git-ignored). No scale collection has been done.
 
-## Pilot handles (`handles_pilot.txt`)
-| Handle | Why chosen | `bot` label | Followers / follows / posts | Notes |
-|---|---|---|---|---|
-| orfnewsbot.bsky.social | news bot | yes (self) | 9,266 / 0 / 46,719 | link in 100% of posts, 0.6 h mean gap |
-| indiedevbot.bsky.social | repost bot | yes (self) | 7,221 / 1 / **1** | all 200 items are reposts, 1 own post |
-| redistrict.xpost.bot | cross-poster | yes (self) | 30,997 / 9 / 813 | some posts backdated up to 33 days |
-| anthropicai.xmirror.bot | mirror bot | yes (self) | 3,959 / 2 / 1,929 | 72% replies |
-| bbcnews-world-rss.bsky.social | self-described RSS bot | **no** | 71,087 / 0 / 32,239 | unlabelled bot (link in 100% of posts) |
-| pfrazee.com, jay.bsky.team, why.bsky.social | individual public figures (AT Protocol / Bluesky) | no | | `why.bsky.social` has 1 post; `why.bsky.team` returned HTTP 400 and was replaced |
-| bsky.app, nytimes.com | organisation accounts | no | 36.1M / 60 / 931 and 1.36M / 124 / 46,183 | nytimes.com: link in 98% of posts, likely automated but not labelled |
+## Pilot accounts
+The 10 handles are kept in a git-ignored local file (`handles_pilot.txt`; format in `handles_pilot.example.txt`, decisions D29). Here they are generic labels, with only what the mapping decisions need:
 
-Each handle needed 1 profile call and 2 feed calls (100 items per page, cursor). With a 0.5 s sleep before every call, no 429 was returned. I did not test the limits and saw no rate-limit headers in the one response I inspected.
+| Label | Self-applied `bot` label | What it shows for the mapping |
+|---|---|---|
+| Bot A | yes | declared news bot: a link in 100% of its posts, 0.6 h mean gap between items |
+| Bot B | yes | repost-only: all 200 items are reposts and it has 1 post of its own, so text features are undefined |
+| Bot C | yes | cross-poster: some posts backdated up to 33 days (`createdAt` vs `indexedAt`) |
+| Bot D | yes | mirror bot: 72% of items are replies; `createdAt` up to 45 min off |
+| Account E | **no** | self-described RSS bot without the label: a link in 100% of its posts |
+| Accounts F, G | no | individuals: high reply and repost shares, hence high Twitter-style mention rate |
+| Account H | no | individual with a single post (below the 20-item minimum) |
+| Accounts I, J | no | organisations: I reposts and quotes heavily; J has a link in 98% of its posts (likely automated, not labelled) |
+
+Each account needed 1 profile call and 2 feed calls (100 items per page, cursor). With a 0.5 s sleep before every call, no 429 was returned. I did not test the limits and saw no rate-limit headers in the one response I inspected.
 
 ## Fields available
 **Profile (`getProfile`):** `did, handle, displayName, description, createdAt, indexedAt, followersCount, followsCount, postsCount, labels, associated {lists, feedgens, starterPacks, labeler, chat}, verification, pinnedPost, pronouns, website, links, status, avatar, banner`.
@@ -29,8 +32,8 @@ Each handle needed 1 profile call and 2 feed calls (100 items per page, cursor).
 | mentions | `facets[].features[]` of `app.bsky.richtext.facet#mention` (resolved to a DID) | yes, but see mapping note |
 | links | facet `...#link`, or `embed.external` (link card) | yes (443 link facets and 798 external embeds across 1,801 feed items) |
 | hashtags | facet `...#tag` and/or `record.tags` | yes (rare outside bots: 0 for the human accounts here) |
-| timestamps | post `indexedAt` (server), `record.createdAt` (client), repost time `reason.indexedAt` | yes; **use `indexedAt`**: `createdAt` was up to 2,875,036 s (33 days) earlier for `redistrict.xpost.bot` (backdated/bridged), 2,729 s (45 min) for the mirror bot `anthropicai.xmirror.bot`, and at most 161 s for the other accounts |
-| follower / following / post counts | `followersCount`, `followsCount`, `postsCount` | yes. `postsCount` does **not** include reposts (`indiedevbot`: 1 post, 200 reposts) |
+| timestamps | post `indexedAt` (server), `record.createdAt` (client), repost time `reason.indexedAt` | yes; **use `indexedAt`**: `createdAt` was up to 2,875,036 s (33 days) earlier for Bot C (backdated/bridged), 2,729 s (45 min) for Bot D, and at most 161 s for the other accounts |
+| follower / following / post counts | `followersCount`, `followsCount`, `postsCount` | yes. `postsCount` does **not** include reposts (Bot B: 1 post, 200 reposts) |
 | geo | none | **no** (0 of 1,801 feed items have any geo/location field) |
 
 ## The bot label: exactly how it appears
@@ -41,7 +44,7 @@ Each handle needed 1 profile call and 2 feed calls (100 items per page, cursor).
 ```
 - **`val == "bot"`** is the automation label. It is a **self-label**: `src` equals the account's own DID and `uri` points at its own profile record. Older ones have `cts: "1970-01-01T00:00:00.000Z"` (no timestamp).
 - In a search sample of 1,987 accounts (queries like "bot", "rss", "automated"), all 137 `bot` labels were self-applied; none came from a third-party labeler. Other values seen: `bridged-from-bridgy-fed-activitypub` / `-web` (self, bridged accounts), and third-party `porn`, `sexual`, `impersonation`. Without an `atproto-accept-labelers` header only Bluesky's default moderation labels are returned; I did not test community labelers.
-- In the pilot: 4 of 4 labelled bots carry `val: "bot"` as a self-label; the 5 non-labelled accounts have `labels: []`, **including** `bbcnews-world-rss` (an RSS bot that says so in its bio) and `nytimes.com`.
+- In the pilot: 4 of 4 labelled bots carry `val: "bot"` as a self-label; the 6 non-labelled accounts have `labels: []`, **including** Account E (an RSS bot that says so in its bio) and Account J (likely automated).
 
 **Consequence for ground truth:** the label is owner-declared, so it covers only declared, mostly benign automation (news/RSS, cross-posters, mirrors); absence of the label does not mean human; malicious bots will not label themselves. Any evaluation would need other labelling (manual checks or declared-bot lists), and "labelled bot" vs "unlabelled" is not a human/bot ground truth.
 
@@ -65,13 +68,13 @@ Decisions (see `docs/decisions.md` D28): (1) `mention_rate` uses the Twitter-sty
 | 13 | statuses_per_follower | `postsCount / (followersCount + 1)` | computable; `postsCount` excludes reposts, Twitter's `statuses_count` included retweets |
 | 14-16 | hour_entropy, max_6h_share, active_hours | UTC hour histogram of a fixed random sample of up to 100 items' server times (same code and seed as the main pipeline) | computable |
 
-**Why the Twitter-style `mention_rate`.** In our Twitter data 87% (genuine) and 83% (E13) of tweets with an `@mention` were replies or "RT @..." text; Bluesky writes neither into the text. Counting a reply or repost as mentioning reproduces what the Twitter feature measured, at the cost of making it partly redundant with `reply_rate` and `retweet_rate`. The explicit-only column shows how large the difference is. Pilot values (Twitter-style vs explicit): `bsky.app` 0.85 vs 0.24, `jay.bsky.team` 0.78 vs 0.03, `pfrazee.com` 0.78 vs 0.005, `nytimes.com` 0.23 vs 0.09, `anthropicai.xmirror.bot` 0.72 vs 0, the three link/RSS bots 0.00-0.06 vs 0; the repost-only `indiedevbot` 1.00 vs 0 (every item is a repost).
+**Why the Twitter-style `mention_rate`.** In our Twitter data 87% (genuine) and 83% (E13) of tweets with an `@mention` were replies or "RT @..." text; Bluesky writes neither into the text. Counting a reply or repost as mentioning reproduces what the Twitter feature measured, at the cost of making it partly redundant with `reply_rate` and `retweet_rate`. The explicit-only column shows how large the difference is. Pilot values (Twitter-style vs explicit): Account I 0.85 vs 0.24, Account G 0.78 vs 0.03, Account F 0.78 vs 0.005, Account J 0.23 vs 0.09, Bot D 0.72 vs 0, the three link/RSS bots (A, C, E) 0.00-0.06 vs 0; the repost-only Bot B 1.00 vs 0 (every item is a repost).
 
-**Not done:** the final Twitter-trained model uses 16 features, so it cannot be applied to this 14-feature set without retraining on the 14 shared features; nothing has been scored.
+**Scoring:** the 16-feature Twitter model cannot be applied to this 14-feature set, so a 14-feature model was retrained on Twitter and used for an aggregate-only sanity check (decisions D30; per-account scores are kept local, D29).
 
 ## Edge cases seen in the pilot
-- Repost-only accounts (`indiedevbot`: 200 reposts, 1 own post): text features (mention, link, hashtag, length, duplicates) are undefined; the Twitter pipeline's 20-tweet minimum would count reposts like retweets.
-- Accounts with almost no posts (`why.bsky.social`, 1 post) fall below the 20-item minimum.
+- Repost-only accounts (Bot B: 200 reposts, 1 own post): text features (mention, link, hashtag, length, duplicates) are undefined; the Twitter pipeline's 20-tweet minimum would count reposts like retweets.
+- Accounts with almost no posts (Account H, 1 post) fall below the 20-item minimum.
 - Backdated/bridged posts make `createdAt` unreliable for timing features; use `indexedAt`.
 - A one-feed filter was used (`posts_with_replies`); other filters would change the reply and repost shares.
 

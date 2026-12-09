@@ -1,0 +1,6 @@
+# Format of bluesky/handles_pilot.txt (copy this file to handles_pilot.txt and replace the examples).
+# The real file is git-ignored because it names third-party accounts (docs/decisions.md D29).
+# One Bluesky handle per line, without the @. Text after '#' is a comment; blank lines are ignored.
+# fetch.py and features.py read bluesky/handles_pilot.txt by default.
+example-news-bot.bsky.social    # e.g. a self-labelled bot
+someone.example.com             # e.g. an individual account

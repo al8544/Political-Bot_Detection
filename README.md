@@ -23,10 +23,11 @@ Each script can also be run on its own, in order: `python src/01_download.py`, `
 
 An exploratory pilot, kept separate from the main pipeline, in [`bluesky/`](bluesky/): it checks which of our features can be computed from Bluesky's public API (no auth) for 10 hand-picked accounts. Start with [`bluesky/feature_mapping.md`](bluesky/feature_mapping.md) (available fields, how the self-applied `bot` label appears, feature mapping); decisions in [docs/decisions.md](docs/decisions.md) D28.
 
-The raw API responses are **not** in the repo (`bluesky/raw/` is git-ignored). Re-fetch them, then compute the pilot features:
+The raw API responses are **not** in the repo (`bluesky/raw/` is git-ignored). Re-fetch them, then compute the pilot features (the pilot's own handle list is not in the repo, D29):
 
 ```bash
-python bluesky/fetch.py bluesky/handles_pilot.txt   # profiles + latest 200 feed items, cached in bluesky/raw/
+cp bluesky/handles_pilot.example.txt bluesky/handles_pilot.txt   # then list your own handles (local, git-ignored)
+python bluesky/fetch.py                             # profiles + latest 200 feed items, cached in bluesky/raw/
 python bluesky/features.py                          # writes bluesky/pilot_features.csv
 ```
 

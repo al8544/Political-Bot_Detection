@@ -4,8 +4,10 @@ For each handle: app.bsky.actor.getProfile, then app.bsky.feed.getAuthorFeed (fi
 replies and reposts, newest first) paginated with the cursor until N items (default 200) or the feed ends.
 Raw responses are cached under bluesky/raw/<handle>/ (git-ignored); cached handles are skipped unless --refresh.
 
-Usage: python bluesky/fetch.py handles_pilot.txt        (one handle per line, '#' comments allowed)
-       python bluesky/fetch.py bsky.app jay.bsky.team --posts 200 --sleep 0.5
+Usage: python bluesky/fetch.py                           (reads the local, git-ignored bluesky/handles_pilot.txt;
+                                                          format in handles_pilot.example.txt)
+       python bluesky/fetch.py some_list.txt              (one handle per line, '#' comments allowed)
+       python bluesky/fetch.py a.example.com b.example.com --posts 200 --sleep 0.5
 """
 import argparse
 import json
@@ -21,6 +23,7 @@ import certifi  # python.org Python on macOS has no CA bundle
 
 BASE = "https://public.api.bsky.app/xrpc/"
 RAW = Path(__file__).resolve().parent / "raw"
+HANDLES_FILE = Path(__file__).resolve().parent / "handles_pilot.txt"  # local, git-ignored
 CTX = ssl.create_default_context(cafile=certifi.where())
 PAGE = 100  # max page size of getAuthorFeed
 
@@ -75,17 +78,24 @@ def fetch_handle(handle, n_posts, sleep, refresh):
     print(f"{handle}: profile + {len(items)} feed items ({len(pinned)} pinned set aside)")
 
 
+def read_handles(path):
+    """Handles from a text file: one per line, '#' starts a comment, blank lines ignored."""
+    if not Path(path).is_file():
+        raise SystemExit(f"{path} not found: copy bluesky/handles_pilot.example.txt to bluesky/handles_pilot.txt and list your handles")
+    return [h for h in (line.split("#")[0].strip().lstrip("@") for line in Path(path).read_text().splitlines()) if h]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("handles", nargs="+", help="handles, or one text file with a handle per line")
+    ap.add_argument("handles", nargs="*", help="handles, or one text file with a handle per line (default: bluesky/handles_pilot.txt)")
     ap.add_argument("--posts", type=int, default=200)
     ap.add_argument("--sleep", type=float, default=0.5, help="seconds before every API call")
     ap.add_argument("--refresh", action="store_true", help="re-fetch even if cached")
     a = ap.parse_args()
-    handles = a.handles
-    if len(handles) == 1 and Path(handles[0]).is_file():
-        handles = [h.split("#")[0].strip() for h in Path(handles[0]).read_text().splitlines()]
-    for h in filter(None, handles):
+    handles = a.handles or [str(HANDLES_FILE)]
+    if len(handles) == 1 and (Path(handles[0]).is_file() or handles[0] == str(HANDLES_FILE)):
+        handles = read_handles(handles[0])
+    for h in handles:
         fetch_handle(h.lstrip("@"), a.posts, a.sleep, a.refresh)
 
 
