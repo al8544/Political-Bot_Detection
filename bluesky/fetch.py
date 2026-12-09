@@ -49,8 +49,7 @@ def api(method, sleep, **params):
 
 
 def fetch_handle(handle, n_posts, sleep, refresh):
-    d = RAW / handle
-    d.mkdir(parents=True, exist_ok=True)
+    d = RAW / handle  # created only once the data is in hand, so a failed handle leaves no empty folder
     if (d / "profile.json").exists() and (d / "feed.json").exists() and not refresh:
         print(f"{handle}: cached, skipping")
         return
@@ -72,6 +71,7 @@ def fetch_handle(handle, n_posts, sleep, refresh):
         if not cursor or not page["feed"]:
             break
     items = items[:n_posts]
+    d.mkdir(parents=True, exist_ok=True)
     (d / "profile.json").write_text(json.dumps(profile, indent=1))
     (d / "feed.json").write_text(json.dumps({"fetched_at": datetime.now(timezone.utc).isoformat(), "requested": n_posts,
                                              "items": items, "pinned": pinned}, indent=1))
