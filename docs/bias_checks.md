@@ -122,3 +122,32 @@ Bluesky pilot, aggregate only (the model fit on all Twitter accounts; 10 hand-pi
 - not scored: 1 account with fewer than 20 items, 1 repost-only account (text features undefined);
 - 5 of the 8 scored accounts have `followers_per_friend` outside the Twitter training range, and 1 has `statuses_per_follower` outside it.
 **Result:** consistent with the labelled bots scoring higher, but the groups are tiny, the "other" group is not a human baseline (unlabelled does not mean human), and feature definitions and platform differ, so no accuracy claim is made. Aggregates: `results/bluesky_pilot_scores_summary.csv`.
+
+## 9. Profile-only model (13_profile_features.py, 14_profile_models.py)
+Ten `users.csv` features (decisions D31-D32); mean [2.5%, 97.5%] over 20 splits unless stated.
+
+**Source-artifact check** (`results/profile_artifact_check.csv`): no used field stored differently by source; URL content differs (t.co: genuine 100%, bots 100%, E13 34% of non-null) so only presence is used; `default_profile_image` positives: genuine 13, bots 1, E13 4.
+
+**Single-feature baseline** (all 5,946 accounts; majority baseline 0.833 bot vs all humans, 0.599 vs E13, 0.778 vs American): `favourites_per_status` 0.955 / 0.909 / 0.974 is **flagged (>95%)**; next best `statuses_per_follower` 0.885 / 0.750 / 0.856; no other field exceeds 0.89 against all humans (most sit at the majority baseline). 91.5% of bots have zero favourites vs 10.2% of Italian and 0.9% of American humans.
+
+**Human vs human** (E13 vs American, all accounts, 5-fold CV x 20 fold assignments): ROC-AUC **0.869** [0.868, 0.870]; top 5 (positive = American): favourites_per_status +1.62, followers_per_friend +0.99, statuses_per_follower +0.78, description_length -0.50, listed_per_follower +0.41.
+
+**Pooled logistic regression, both human sources in training** (`results/profile_model_results.csv`):
+
+| Population | Test set | F1 | ROC-AUC | Recall | FPR % |
+|---|---|---|---|---|---|
+| all (5,946) | overall | 0.735 [0.716, 0.754] | 0.956 [0.949, 0.967] | 0.961 | 13.1 [11.6, 14.6] |
+| all | Italian | 0.804 [0.790, 0.817] | 0.911 [0.896, 0.931] | 0.961 | 28.6 [25.8, 30.8] |
+| all | American | 0.878 [0.854, 0.901] | 0.975 [0.968, 0.982] | 0.961 | 6.5 [5.1, 8.4] |
+| all | American, with tweets / without tweets | | | | 6.8 [4.6, 9.6] / 6.4 [4.8, 8.0] |
+| matched (3,526) | overall | 0.807 [0.791, 0.835] | 0.946 [0.937, 0.961] | 0.957 | 16.3 [13.8, 18.7] |
+| matched | Italian | 0.833 [0.817, 0.860] | 0.931 [0.920, 0.953] | 0.957 | 23.2 [19.1, 27.0] |
+| matched | American | 0.941 [0.929, 0.955] | 0.967 [0.957, 0.977] | 0.957 | 7.0 [5.3, 9.3] |
+
+**Cross-source** (`results/profile_cross_source_results.csv`), FPR % on all accounts of the unseen human source, population all: Model A logistic 11.5 [9.3, 14.6], Model A tree 1.5 [0.8, 5.5], Model B logistic **41.5** [38.7, 43.7], Model B tree 10.3 [8.5, 13.2]. Own-source FPR: 15.4 / 4.9 / 7.8 / 1.6. Bots caught 94.7-96.2%. Matched population: 11.9, 1.2, 41.9, 11.5.
+
+**Comparison with the 16-feature tweet model, paired on the matched population** (`results/profile_vs_tweet_comparison.csv`): overall F1 0.968 -> 0.807 (-0.161 [-0.185, -0.133], lower in 20/20), ROC-AUC 0.996 -> 0.946, FPR 1.68% -> 16.3% (+14.7 points); Italian FPR 1.36% -> 23.2%, American 2.11% -> 7.0%. Cross-source unseen-human FPR vs tweet set (c): +6.6 (A logistic), -0.03 (A tree, no difference), +39.4 (B logistic), +9.8 (B tree) points; higher in 20/20 splits except A tree.
+
+**Coefficients** (`results/profile_model_coefficients.csv`, fit on all 5,946; positive = bot-like): favourites_per_status -5.31, has_url -1.43, name_similarity +1.24, statuses_per_follower -0.55, followers_per_friend +0.49, listed_per_follower -0.34, description_length -0.21, digits_in_screen_name -0.20, has_description +0.20, default_profile_image -0.00. Nine of ten keep the same sign in all 20 split fits (default_profile_image: 5).
+
+**Result:** profile fields alone are a clearly weaker and more source-dependent basis for detection than behaviour. One field, favourites per status, does most of the work and is also the main difference between the two human populations, so Italian humans are flagged 23-29% of the time and an American-trained logistic model flags 41.5% of them.

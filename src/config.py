@@ -78,3 +78,19 @@ FINAL_FEATURE_SET = "c"     # 11: feature set used by the final model
 
 # ---- Bluesky pilot (12) ----
 BLUESKY_DROPPED_FEATURES = ["mean_tweet_len", "has_geo_rate"]   # not computable / not comparable on Bluesky (decisions D28)
+
+# ---- profile-only model (13-14) ----
+PROFILE_PATH = PROCESSED / "profile_features.csv"
+PROFILE_FEATURES = ["followers_per_friend", "statuses_per_follower", "favourites_per_status", "listed_per_follower",
+                    "has_description", "description_length", "has_url", "default_profile_image",
+                    "digits_in_screen_name", "name_similarity"]
+PROFILE_EXCLUDED = {
+    "created_at, crawled_at, timestamp, updated": "Dates / account age: excluded by design.",
+    "statuses_count, followers_count, friends_count, favourites_count, listed_count (raw)": "Raw counts excluded by design (their scale depends on the crawl date: E13 2013, bots 2014, genuine 2015); used only inside ratios.",
+    "location, time_zone, lang, utc_offset, geo_enabled": "Location fields: excluded by design.",
+    "url (content)": "Stored differently by source: a t.co link in 100% of genuine and bot accounts but only 34% of E13's non-null urls (the rest are expanded URLs). Only presence (null vs not null, coded the same everywhere) is used.",
+    "description (content)": "Only presence and length are used. Null means none in all sources (E13 also has 2 empty strings, treated the same).",
+    "contributors_enabled, crawled_at, follow_request_sent, following, is_translator, notifications, test_set_1, test_set_2, timestamp": "Present in only some sources.",
+    "dataset": "Only in E13: a source marker.",
+    "profile colours, background and image URLs, default_profile, verified, protected": "Not requested.",
+}

@@ -11,8 +11,6 @@ fpr_change_between_sets.csv (paired change in unseen-human FPR between sets), mo
 import numpy as np
 import pandas as pd
 from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_score
-from sklearn.model_selection import GridSearchCV, StratifiedKFold
-from sklearn.tree import DecisionTreeClassifier
 
 import common
 import config
@@ -21,12 +19,6 @@ MODELS = {"A": ("bot_train", "it_human_train", "us_human", "E13"),
           "B": ("bot_train", "us_human_train", "it_human", "American")}
 METRICS = ["own_precision", "own_recall", "own_f1", "own_roc_auc", "own_false_positive_rate",
            "bot_test_pct_caught", "unseen_pct_correct_human", "unseen_false_positive_rate", "tree_max_depth"]
-
-
-def make_tree(seed):
-    cv = StratifiedKFold(config.CV_FOLDS, shuffle=True, random_state=seed)
-    return GridSearchCV(DecisionTreeClassifier(class_weight="balanced", random_state=seed),
-                        {"max_depth": config.TREE_DEPTHS}, cv=cv, scoring=config.TREE_CV_SCORING)
 
 
 def evaluate(model, feats, te, bot_te, unseen):
@@ -60,7 +52,7 @@ def main():
                         model.fit(tr[feats], tr["label"])
                         w, depth = pd.Series(model.named_steps["clf"].coef_[0], index=order), np.nan
                     else:
-                        model = make_tree(seed).fit(tr[feats], tr["label"])
+                        model = common.make_tree(seed).fit(tr[feats], tr["label"])
                         w = pd.Series(model.best_estimator_.feature_importances_, index=feats)
                         depth = model.best_params_["max_depth"]
                     rows.append({"seed": seed, "feature_set": set_name, "model": m, "classifier": clf,

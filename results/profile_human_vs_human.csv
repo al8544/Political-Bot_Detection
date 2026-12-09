@@ -1,0 +1,2 @@
+n_it_human,n_us_human,roc_auc_mean,roc_auc_lo,roc_auc_hi,top5 (coef>0 pushes toward American)
+1481,3474,0.8691,0.8676,0.8699,favourites_per_status (+1.62); followers_per_friend (+0.99); statuses_per_follower (+0.78); description_length (-0.50); listed_per_follower (+0.41)

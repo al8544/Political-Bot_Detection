@@ -1,0 +1,9 @@
+population,model,classifier,own_f1_mean,own_roc_auc_mean,own_false_positive_rate_mean,bot_test_pct_caught_mean,unseen_false_positive_rate_mean,tree_max_depth_mean,own_f1_lo,own_roc_auc_lo,own_false_positive_rate_lo,bot_test_pct_caught_lo,unseen_false_positive_rate_lo,tree_max_depth_lo,own_f1_hi,own_roc_auc_hi,own_false_positive_rate_hi,bot_test_pct_caught_hi,unseen_false_positive_rate_hi,tree_max_depth_hi
+all,A,logistic,0.871,0.94,15.382,94.849,11.498,,0.851,0.929,11.994,92.617,9.263,,0.891,0.953,18.697,96.661,14.583,
+all,A,tree,0.938,0.97,4.933,94.748,1.5,3.15,0.923,0.957,3.36,92.777,0.776,3.0,0.95,0.978,6.893,96.661,5.509,4.0
+all,B,logistic,0.861,0.978,7.776,96.174,41.496,,0.834,0.972,6.163,94.79,38.717,,0.88,0.985,9.744,97.315,43.742,
+all,B,tree,0.948,0.977,1.611,95.268,10.287,2.65,0.93,0.966,0.858,92.76,8.494,2.0,0.963,0.986,2.649,97.156,13.248,4.0
+matched,A,logistic,0.875,0.94,15.092,95.0,11.858,,0.856,0.932,12.334,92.76,9.215,,0.896,0.952,18.713,96.82,15.169,
+matched,A,tree,0.94,0.971,4.748,94.815,1.223,3.05,0.928,0.961,3.432,93.448,0.693,3.0,0.956,0.982,6.419,96.342,1.951,3.525
+matched,B,logistic,0.942,0.977,7.778,96.51,41.944,,0.926,0.968,5.085,95.302,39.337,,0.955,0.983,10.687,97.651,45.206,
+matched,B,tree,0.971,0.98,1.466,95.822,11.508,2.95,0.955,0.967,0.309,93.255,8.032,2.0,0.979,0.987,3.264,97.492,21.739,5.0

@@ -3,8 +3,10 @@ import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GridSearchCV, StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
+from sklearn.tree import DecisionTreeClassifier
 
 import config
 
@@ -43,7 +45,8 @@ def feature_columns(df):
 
 # heavy-tailed, non-negative features get log1p before standardizing (trees are unaffected by this)
 LOG_FEATURES = ["tweets_per_day", "gap_mean_hours", "gap_std_hours", "followers_per_friend",
-                "statuses_per_follower", "mean_tweet_len"]
+                "statuses_per_follower", "mean_tweet_len",
+                "favourites_per_status", "listed_per_follower", "description_length", "digits_in_screen_name"]  # last four: profile model
 
 
 def make_lr(feats):
@@ -95,3 +98,24 @@ def final_features():
 def bluesky_shared_features(feats):
     """The features of a set that can also be computed on Bluesky (drops config.BLUESKY_DROPPED_FEATURES)."""
     return [c for c in feats if c not in config.BLUESKY_DROPPED_FEATURES]
+
+
+def make_tree(seed):
+    """Decision tree, class_weight balanced, max_depth chosen by CV on the training data only (config.TREE_DEPTHS)."""
+    cv = StratifiedKFold(config.CV_FOLDS, shuffle=True, random_state=seed)
+    return GridSearchCV(DecisionTreeClassifier(class_weight="balanced", random_state=seed),
+                        {"max_depth": config.TREE_DEPTHS}, cv=cv, scoring=config.TREE_CV_SCORING)
+
+
+def best_threshold_accuracy(x, y):
+    """Best accuracy of 'x > t' or 'x <= t' as the bot rule, over all thresholds (ties respected)."""
+    x, y = np.asarray(x, float), np.asarray(y, int)
+    o = np.argsort(x, kind="stable")
+    xs, ys = x[o], y[o]
+    pos_below = np.concatenate([[0], np.cumsum(ys)])
+    neg_below = np.concatenate([[0], np.cumsum(1 - ys)])
+    valid = np.concatenate([[True], xs[1:] != xs[:-1], [True]])  # cut only between distinct values
+    P, N = ys.sum(), (1 - ys).sum()
+    acc_hi = (neg_below + (P - pos_below)) / len(y)   # bot if x above the cut
+    acc_lo = (pos_below + (N - neg_below)) / len(y)   # bot if x below the cut
+    return max(acc_hi[valid].max(), acc_lo[valid].max())

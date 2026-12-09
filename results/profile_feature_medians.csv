@@ -1,0 +1,11 @@
+,bot,it_human,us_human
+followers_per_friend,0.976,0.459,1.027
+statuses_per_follower,1.878,8.8,16.505
+favourites_per_status,0.0,0.03,0.25
+listed_per_follower,0.0,0.003,0.006
+has_description,1.0,1.0,1.0
+description_length,57.0,79.0,51.0
+has_url,0.0,0.0,0.0
+default_profile_image,0.0,0.0,0.0
+digits_in_screen_name,0.0,0.0,0.0
+name_similarity,1.0,0.632,0.455

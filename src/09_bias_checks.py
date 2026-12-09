@@ -13,20 +13,6 @@ import common
 import config
 
 
-def best_threshold_accuracy(x, y):
-    """Best accuracy of 'x > t' or 'x <= t' as the bot rule, over all thresholds (ties respected)."""
-    x, y = np.asarray(x, float), np.asarray(y, int)
-    o = np.argsort(x, kind="stable")
-    xs, ys = x[o], y[o]
-    pos_below = np.concatenate([[0], np.cumsum(ys)])
-    neg_below = np.concatenate([[0], np.cumsum(1 - ys)])
-    valid = np.concatenate([[True], xs[1:] != xs[:-1], [True]])  # cut only between distinct values
-    P, N = ys.sum(), (1 - ys).sum()
-    acc_hi = (neg_below + (P - pos_below)) / len(y)   # bot if x above the cut
-    acc_lo = (pos_below + (N - neg_below)) / len(y)   # bot if x below the cut
-    return max(acc_hi[valid].max(), acc_lo[valid].max())
-
-
 def human_vs_human(f):
     h = f[f["source"] != "bot"]
     y = (h["source"] == "us_human").astype(int)
@@ -61,7 +47,7 @@ def single_feature(f, feats):
     for feat in feats:
         row = {"feature": feat}
         for cname, d in comparisons.items():
-            row[cname] = best_threshold_accuracy(d[feat], d["label"])
+            row[cname] = common.best_threshold_accuracy(d[feat], d["label"])
         rows.append(row)
     res = pd.DataFrame(rows).set_index("feature")
     res["flag_above_95"] = (res.max(axis=1) > config.SINGLE_FEATURE_FLAG)

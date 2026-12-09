@@ -14,6 +14,7 @@ Run everything with `python run_all.py` (about 3 minutes plus the 665 MB downloa
 | `recent_tweets_summary.csv` | yes | tiny | 05 |
 | `features.csv` (one row per account, 21 feature columns) | yes (account-level) | 0.9 MB | 06 |
 | `time_features_sample100.csv` (3 time features from a 100-tweet sample) | yes (account-level) | 0.2 MB | 10 |
+| `profile_features.csv` (one row per account, 10 profile features, all 5,946 accounts) | yes (account-level) | 0.7 MB | 13 |
 | `<source>_tweets.csv` (all tweets, `has_geo`, no geo) | **no, regenerate** | 513-976 MB each | 02 |
 | `<source>_recent.csv` (latest 200 tweets per account) | **no, regenerate** | 62-73 MB each | 05 |
 | `<source>_users.csv` (cleaned copy of raw users) | **no, regenerate** | 0.5-2.3 MB each | 02 |
@@ -76,8 +77,10 @@ The genuine tweets file is truncated by that PHP timeout, see [D5](decisions.md#
 | E13 | 1,481 | 1,456 | 1,213 | 268,040 |
 
 ## 06-09: cross-source bias test
-Scripts `06_features.py` (source-artifact check, `features.csv`), `07_splits.py`, `08_cross_source.py` and `09_bias_checks.py` write to `results/` (all committed). Method and decisions: [decisions.md](decisions.md) D10-D30; each check's result: [bias_checks.md](bias_checks.md); plain-language read: [../results/summary.md](../results/summary.md). `06_features.py` skips if `data/processed/features.csv` exists (delete it to rebuild).
+Scripts `06_features.py` (source-artifact check, `features.csv`), `07_splits.py`, `08_cross_source.py` and `09_bias_checks.py` write to `results/` (all committed). Method and decisions: [decisions.md](decisions.md) D10-D32; each check's result: [bias_checks.md](bias_checks.md); plain-language read: [../results/summary.md](../results/summary.md). `06_features.py` skips if `data/processed/features.csv` exists (delete it to rebuild).
 
 Scripts `10_time_features_sample.py` (time features on a 100-tweet sample per account) and `11_final_model.py` (final logistic regression, 20 splits, coefficients) extend the same flow; see [bias_checks.md](bias_checks.md) section 7 and decisions D24-D27.
 
 `11_final_model.py` also fits the 14-feature variant (shared with Bluesky). `12_score_bluesky.py` scores the Bluesky pilot accounts with it and writes aggregates only to `results/`; it needs the locally fetched Bluesky cache (see the README), so it is not part of `run_all.py`. Decisions D29-D30.
+
+`13_profile_features.py` (source-artifact check on users.csv, 10 profile-only features, account-level splits for all 5,946 accounts) and `14_profile_models.py` (single-feature baseline, human-vs-human, pooled logistic regression, cross-source A/B, comparison with the tweet model, coefficients) build the profile-only model; see [bias_checks.md](bias_checks.md) section 9 and decisions D31-D32. Both run from `run_all.py`.

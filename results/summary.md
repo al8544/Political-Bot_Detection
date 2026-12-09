@@ -62,6 +62,72 @@ The 14-feature model, fit on all Twitter accounts, was applied to the 10 Bluesky
 
 The self-labelled bots score higher on average (median 0.98 vs 0.06), but with three and five accounts this says almost nothing. The "other" group is not a human baseline: an account without the label is not necessarily human, and that group includes accounts that are automated or run by organisations without declaring it, which may explain why two of five get p >= 0.5. Also, the Twitter-trained model is being applied to features defined differently (for example a Twitter-style `mention_rate` rebuilt from replies and reposts), a different platform and era, and benign declared automation rather than spam bots. For 5 of the 8 scored accounts `followers_per_friend` lies outside the range seen in the Twitter training data (declared bots often follow almost no one). Treat this only as a check that the pipeline runs end to end.
 
+## Profile-only model (users.csv fields only)
+
+**What it is.** The same kind of logistic regression (balanced classes, nothing tuned, threshold 0.5), but using only ten fields from each account's profile: followers per friend, statuses per follower, favourites per status, listed per follower, has a description, description length, has a profile URL, default profile image, digits in the screen name, and similarity between display name and screen name. No tweets, dates, account age, raw counts or location fields. Over the same 20 random splits. Two populations: **all 5,946 accounts** (including the 2,391 American humans with no exported tweets) and the **3,526 accounts of the tweet model**, with the tweet model's own splits, so the two models can be compared split by split.
+
+**Source-artifact check first.** None of the ten underlying fields is stored differently by source (counts are integers with no gaps; missing description or URL is null everywhere; `default_profile_image` is null/1 everywhere). Two cautions: the profile `url` is a `t.co` link for 100% of the 2017 datasets but only 34% of E13's, so only whether a URL exists is used; and `default_profile_image` has only 18 positives in total, so it carries almost no information.
+
+### Comparison with the 16-feature tweet model (pooled model, both human sources in training)
+
+Mean over 20 splits, 2.5th-97.5th percentile range in brackets. "Matched" = the same accounts and splits as the tweet model, so the paired difference is split by split.
+
+| Metric | Tweet model (16 features) | Profile-only, matched | Profile-only, all 5,946 | Paired difference (matched minus tweet) |
+|---|---|---|---|---|
+| Overall F1 | 0.968 | 0.807 [0.791, 0.835] | 0.735 [0.716, 0.754] | -0.161 [-0.185, -0.133], lower in 20/20 |
+| Overall ROC-AUC | 0.996 | 0.946 [0.937, 0.961] | 0.956 [0.949, 0.967] | -0.049 [-0.060, -0.035] |
+| Recall (bots caught) | 0.978 | 0.957 | 0.961 | -0.021 [-0.039, -0.003] |
+| Overall precision | 0.958 | 0.697 | 0.595 | -0.261 |
+| **False-positive rate, overall** | 1.7% | 16.3% [13.8, 18.7] | 13.1% [11.6, 14.6] | +14.7 points [+12.1, +17.2] |
+| **False-positive rate, Italian humans** | 1.4% | 23.2% [19.1, 27.0] | 28.6% [25.8, 30.8] | +21.9 points [+17.2, +25.5] |
+| **False-positive rate, American humans** | 2.1% | 7.0% [5.3, 9.3] | 6.5% [5.1, 8.4] | +4.9 points [+2.8, +7.4] |
+| Italian F1 / American F1 | 0.979 / 0.978 | 0.833 / 0.941 | 0.804 / 0.878 | |
+
+Precision is lower on the full population partly because humans are 83% of its accounts, so each false positive costs more. Among American test humans, the false-positive rate is 6.4% [4.8, 8.0] for those with no exported tweets and 6.8% [4.6, 9.6] for those with tweets, so leaving out the no-tweet accounts did not hide a different error rate.
+
+**In short:** profile fields alone separate bots from humans fairly well (ROC-AUC 0.95) but at the default threshold they flag about one human in seven, and most of that falls on Italian humans (23-29% flagged). The tweet model is clearly better on every metric in all 20 splits.
+
+### Cross-source test, profile-only
+
+False-positive rate on ALL accounts of the human source the model never saw (%), mean [2.5%, 97.5%] over 20 splits. Population: all accounts. In brackets after the arrow: the tweet model's feature set (c) from round 2, with the paired difference on the matched population.
+
+| | Model A logistic (Italian-trained, tested on American) | Model A tree | Model B logistic (American-trained, tested on Italian) | Model B tree |
+|---|---|---|---|---|
+| Profile-only, unseen humans | 11.5 [9.3, 14.6] | 1.5 [0.8, 5.5] | **41.5** [38.7, 43.7] | 10.3 [8.5, 13.2] |
+| Same models, own-source humans | 15.4 | 4.9 | 7.8 | 1.6 |
+| Tweet set (c), unseen humans | 5.3 | 1.3 | 2.5 | 1.7 |
+| Profile minus tweet, matched | +6.6 [+3.7, +9.8], 20/20 | -0.03 [-1.3, +1.3], no difference | +39.4 [+36.6, +43.3], 20/20 | +9.8 [+5.9, +20.3], 20/20 |
+
+Bots caught stay at 94.7-96.2%. A model trained on American profiles flags **41.5%** of Italian humans, so profile fields carry a much stronger human-source shortcut than tweet behaviour does.
+
+### Checks
+
+- **One flagged single feature.** `favourites_per_status` alone separates bots from all humans with 95.5% accuracy (97.4% against American humans, 90.9% against Italian); no other profile field exceeds 89% (the next best is `statuses_per_follower` at 88.5%). 91.5% of bots never favourited a tweet, against 10% of Italian and 1% of American humans.
+- **The same feature separates the two human groups.** E13 vs American humans can be told apart from profile fields with ROC-AUC **0.869** [0.868, 0.870] (the same as the tweet features without time-of-day), led by `favourites_per_status` (median 0.03 for Italian vs 0.25 for American humans), followers per friend and statuses per follower.
+
+### Final profile-only coefficients
+
+Fit on all 5,946 accounts; standardized (log-transformed for heavy-tailed fields); positive = more bot-like. Nine of ten keep the same sign in all 20 split fits. Full table: `results/profile_model_coefficients.csv`.
+
+| # | Feature | Coef. | Plain-language reading |
+|---|---|---|---|
+| 1 | favourites_per_status | -5.31 | Accounts that favourite tweets are much more likely human; bots almost never do. But Italian humans favourite far less than American ones, which is why they get flagged. |
+| 2 | has_url | -1.43 | A link in the profile points to a human (2% of bots have one, against 31-36% of humans). |
+| 3 | name_similarity | +1.24 | A display name that matches the screen name points to a bot (59% of bots, 20% of Italian and 10% of American humans match almost exactly). |
+| 4 | statuses_per_follower | -0.55 | More tweets per follower points to a human (medians: bots 1.9, Italian 8.8, American 16.5). |
+| 5 | followers_per_friend | +0.49 | Weak: many followers relative to accounts followed leans bot; Italian humans have the lowest ratio (0.46). |
+| 6 | listed_per_follower | -0.34 | Being on other people's lists points to a human (58% of bots are on none vs 27% of American humans). |
+| 7 | description_length | -0.21 | Weak: a longer bio leans human. |
+| 8 | digits_in_screen_name | -0.20 | Weak and counter-intuitive: more digits in the name leans slightly human (21-22% of humans vs 9% of bots have any). |
+| 9 | has_description | +0.20 | Weak and offsetting description_length (they are correlated); read the two together as "bio present and long = human". |
+| 10 | default_profile_image | -0.00 | Unused: only 18 accounts in total have it. |
+
+### Caveats
+
+- The count-based fields (favourites, statuses, followers) were read at different crawl dates (E13 in 2013, bots 2014, genuine 2015), so part of the Italian-American gap in `favourites_per_status` and `statuses_per_follower` may be crawl timing and not people; we cannot separate the two.
+- `name_similarity` is probably a feature of how this bot family was created (display name set equal to screen name), not a general bot signal, and `has_url` is about the same family.
+- One bot family, two human populations, fields as of 2013-2015; no tuning of any kind. These results say profile fields alone are a weaker and more source-dependent basis for detection than behaviour in this data.
+
 ---
 
 ## Earlier results (round 2): what happens when the model sees only one human source

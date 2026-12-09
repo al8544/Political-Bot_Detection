@@ -1,0 +1,11 @@
+feature,bot vs all humans,bot vs E13 humans,bot vs American humans,flag_above_95
+favourites_per_status,0.9549,0.909,0.9745,True
+statuses_per_follower,0.8853,0.7496,0.8555,False
+listed_per_follower,0.8337,0.6707,0.7785,False
+followers_per_friend,0.8335,0.7872,0.7783,False
+has_description,0.8333,0.6104,0.7781,False
+description_length,0.8333,0.6108,0.7781,False
+has_url,0.8333,0.5991,0.7781,False
+default_profile_image,0.8333,0.5991,0.7781,False
+digits_in_screen_name,0.8333,0.5991,0.7781,False
+name_similarity,0.8333,0.7184,0.8318,False

@@ -1,0 +1,11 @@
+feature,rank,coef_final_fit,odds_ratio_per_sd,coef_mean_20_splits,coef_lo,coef_hi,same_sign_in_splits_of_20
+favourites_per_status,1,-5.3096,0.0049,-4.9628,-5.6399,-4.2753,20
+has_url,2,-1.4287,0.2396,-1.4035,-1.6038,-1.2051,20
+name_similarity,3,1.2364,3.4431,1.2179,1.1152,1.315,20
+statuses_per_follower,4,-0.5446,0.5801,-0.544,-0.5816,-0.5008,20
+followers_per_friend,5,0.4851,1.6244,0.4956,0.4081,0.6146,20
+listed_per_follower,6,-0.3438,0.7091,-0.4856,-0.8651,-0.1097,20
+description_length,7,-0.2116,0.8092,-0.1804,-0.3177,-0.0078,20
+digits_in_screen_name,8,-0.2031,0.8162,-0.2123,-0.2942,-0.133,20
+has_description,9,0.1978,1.2187,0.19,0.0542,0.3461,20
+default_profile_image,10,-0.0014,0.9986,-0.0396,-0.3348,0.0473,5
