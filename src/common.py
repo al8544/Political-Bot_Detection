@@ -79,3 +79,19 @@ def shape_time_features(t):
     out["max_6h_share"] = win6.max(axis=1) / counts.sum(axis=1).values
     out["active_hours"] = (counts > 0).sum(axis=1)
     return out
+
+
+def final_features():
+    """(features.csv, same with the 3 time-shape features replaced by their 100-tweet-sample versions from script 10)."""
+    f = pd.read_csv(config.FEATURES_PATH)
+    ts = pd.read_csv(config.PROCESSED / "time_features_sample100.csv").set_index("user_id")
+    fs = f.copy()
+    for c in config.SHAPE_TIME_FEATURES:
+        fs[c] = fs["user_id"].map(ts[c])
+    assert fs[config.SHAPE_TIME_FEATURES].notna().all().all()
+    return f, fs
+
+
+def bluesky_shared_features(feats):
+    """The features of a set that can also be computed on Bluesky (drops config.BLUESKY_DROPPED_FEATURES)."""
+    return [c for c in feats if c not in config.BLUESKY_DROPPED_FEATURES]

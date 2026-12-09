@@ -43,18 +43,17 @@ def run(f, feats, variant, sp):
 
 
 def main():
-    f = pd.read_csv(config.FEATURES_PATH)
+    f, fs = common.final_features()
     feats = common.feature_sets(f)[config.FINAL_FEATURE_SET]
+    feats14 = common.bluesky_shared_features(feats)  # the 14 features also computable on Bluesky
     sp = pd.read_csv(config.RESULTS / "splits.csv")
-    ts = pd.read_csv(config.PROCESSED / "time_features_sample100.csv").set_index("user_id")
-    fs = f.copy()
-    for c in TIME_COLS:
-        fs[c] = fs["user_id"].map(ts[c])
     assert fs[feats].notna().all().all()
 
-    by_s, co_s = run(fs, feats, "final (time features from 100-tweet sample)", sp)
+    V16, V14 = "final (time features from 100-tweet sample)", "14 shared with Bluesky (time features from 100-tweet sample)"
+    by_s, co_s = run(fs, feats, V16, sp)
     by_f, _ = run(f, feats, "reference (time features from full window)", sp)
-    by = pd.concat([by_s, by_f])
+    by_14, _ = run(fs, feats14, V14, sp)
+    by = pd.concat([by_s, by_f, by_14])
     by.round(4).to_csv(config.RESULTS / "final_model_by_split.csv", index=False)
 
     lo, hi = config.RANGE_PCT
@@ -74,6 +73,23 @@ def main():
     diff = p["italian"] - p["american"]
     print(f"\nFPR Italian minus American (pts, paired by split): {diff.mean():+.2f} [{np.percentile(diff, lo):+.2f}, {np.percentile(diff, hi):+.2f}]; "
           f"Italian higher in {int((diff > 0).sum())}/20 splits")
+
+    # paired comparison, 14 shared features vs the 16-feature final model (same splits)
+    cmp_rows = []
+    for ev in ("overall", "italian", "american"):
+        a = by_s[by_s["eval_set"] == ev].set_index("seed")
+        b = by_14[by_14["eval_set"] == ev].set_index("seed")
+        for m in METRICS:
+            d = b[m] - a[m]
+            cmp_rows.append({"eval_set": ev, "metric": m, "mean_16_features": a[m].mean(), "mean_14_features": b[m].mean(),
+                             "mean_diff_14_minus_16": d.mean(), "diff_lo": np.percentile(d, lo), "diff_hi": np.percentile(d, hi),
+                             "splits_14_higher": int((d > 0).sum()), "splits_14_lower": int((d < 0).sum())})
+    cmp = pd.DataFrame(cmp_rows)
+    cmp.round(5).to_csv(config.RESULTS / "final_model_14_vs_16.csv", index=False)
+    print("\n14 shared features minus 16 features (paired by split): mean diff [2.5%, 97.5%] (splits higher/lower)")
+    for _, r in cmp.iterrows():
+        print(f"  {r['eval_set']:<9} {r['metric']:<20} 16: {r['mean_16_features']:.4f}  14: {r['mean_14_features']:.4f}  "
+              f"diff {r['mean_diff_14_minus_16']:+.4f} [{r['diff_lo']:+.4f}, {r['diff_hi']:+.4f}] ({r['splits_14_higher']}/{r['splits_14_lower']})")
 
     # final coefficients: fit on ALL accounts (bots + both human sources); standardized, so per 1 SD of the (log-)feature
     model, order = common.make_lr(feats)

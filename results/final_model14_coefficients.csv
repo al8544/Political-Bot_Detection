@@ -1,0 +1,15 @@
+feature,coef
+reply_rate,-3.9336
+retweet_rate,-1.6827
+mention_rate,-1.2354
+gap_mean_hours,-1.0189
+tweets_per_day,-0.7964
+url_rate,-0.6888
+burstiness,0.6847
+gap_std_hours,-0.6784
+followers_per_friend,0.437
+statuses_per_follower,-0.3539
+hour_entropy,0.1714
+active_hours,-0.1097
+duplicate_text_rate,-0.0582
+max_6h_share,-0.0272

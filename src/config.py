@@ -75,3 +75,6 @@ EXCLUDED_FIELDS = {
 TIME_SAMPLE_SIZE = 100      # 10: time features recomputed on a random sample of this many tweets per account
 TIME_SAMPLE_SEED = 42       # 10: fixed seed for that sample
 FINAL_FEATURE_SET = "c"     # 11: feature set used by the final model
+
+# ---- Bluesky pilot (12) ----
+BLUESKY_DROPPED_FEATURES = ["mean_tweet_len", "has_geo_rate"]   # not computable / not comparable on Bluesky (decisions D28)

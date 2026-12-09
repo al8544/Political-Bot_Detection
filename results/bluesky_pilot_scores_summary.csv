@@ -1,0 +1,3 @@
+group,accounts,scored,not_scored_too_few_items,not_scored_feature_undefined,mean_p_bot,median_p_bot,min_p_bot,max_p_bot,share_p_ge_0.5,scored_with_a_feature_outside_twitter_training_range
+self-labelled bot,4,3,0,1,0.661,0.984,0.0,0.999,0.667,2
+other (no self-applied bot label),6,5,1,0,0.411,0.057,0.0,1.0,0.4,3

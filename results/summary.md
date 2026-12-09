@@ -35,6 +35,33 @@ Fit on all 3,526 accounts. Features are standardized (and log-transformed for he
 
 Ranks 4-7 (gaps, tweets per day, burstiness) are correlated, so their individual signs should not be interpreted separately; together they say bots post in rapid, bursty runs. The three time-of-day-shape features carry almost no weight (`hour_entropy` +0.12, `active_hours` -0.03, `max_6h_share` +0.01, with inconsistent signs across splits), so the final model does not lean on when in the day an account posts.
 
+### Using only the 14 features shared with Bluesky
+
+Same 20 splits and settings, but without `mean_tweet_len` and `has_geo_rate` (the two features that cannot be used on Bluesky). Mean over splits; difference is paired by split with the 2.5th-97.5th percentile range (`results/final_model_14_vs_16.csv`).
+
+| Metric | 16 features | 14 features | 14 minus 16 (paired) |
+|---|---|---|---|
+| Overall F1 | 0.968 | 0.962 | -0.006 [-0.018, +0.005], lower in 18 of 20 splits |
+| Overall ROC-AUC | 0.996 | 0.996 | +0.0006 [-0.0004, +0.0023] (no real change) |
+| Overall false-positive rate | 1.68% | 2.22% | +0.54 points [0.00, +1.40], higher in 18, never lower |
+| Italian humans: false-positive rate | 1.36% | 1.34% | -0.02 points [-0.46, +0.69] (no change) |
+| American humans: false-positive rate | 2.11% | 3.41% | **+1.30 points** [+0.46, +2.50], higher in 20 of 20 |
+| Italian humans: F1 | 0.979 | 0.979 | +0.000 |
+| American humans: F1 | 0.978 | 0.971 | -0.007 [-0.014, +0.001] |
+
+Recall (bots caught) is unchanged at 0.978. Dropping the two features costs little overall, but all of the cost falls on American humans (false positives 2.1% to 3.4%), which fits the earlier observation that tweet length partly separates the shorter-tweeting American humans from the bots. The Italian-American gap in false-positive rates therefore widens (1.3% vs 3.4%). The 14-feature model's strongest coefficients are `reply_rate` (-3.9), `retweet_rate` (-1.7), `mention_rate` (-1.2) and `gap_mean_hours` (-1.0); full list in `results/final_model14_coefficients.csv`.
+
+### Bluesky sanity check (not an evaluation)
+
+The 14-feature model, fit on all Twitter accounts, was applied to the 10 Bluesky pilot accounts (features defined in `bluesky/feature_mapping.md`; account-level numbers are kept locally, only aggregates are reported). Two accounts could not be scored: one has fewer than 20 items, one is repost-only so its text features are undefined.
+
+| Group | Accounts | Scored | Mean bot probability | Median | Range | Share with p >= 0.5 |
+|---|---|---|---|---|---|---|
+| Self-labelled `bot` | 4 | 3 | 0.66 | 0.98 | 0.00-1.00 | 2 of 3 |
+| Other (no self-applied label) | 6 | 5 | 0.41 | 0.06 | 0.00-1.00 | 2 of 5 |
+
+The self-labelled bots score higher on average (median 0.98 vs 0.06), but with three and five accounts this says almost nothing. The "other" group is not a human baseline: an account without the label is not necessarily human, and that group includes accounts that are automated or run by organisations without declaring it, which may explain why two of five get p >= 0.5. Also, the Twitter-trained model is being applied to features defined differently (for example a Twitter-style `mention_rate` rebuilt from replies and reposts), a different platform and era, and benign declared automation rather than spam bots. For 5 of the 8 scored accounts `followers_per_friend` lies outside the range seen in the Twitter training data (declared bots often follow almost no one). Treat this only as a check that the pipeline runs end to end.
+
 ---
 
 ## Earlier results (round 2): what happens when the model sees only one human source

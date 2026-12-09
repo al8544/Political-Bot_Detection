@@ -11,3 +11,5 @@ data/processed/*_users.*
 
 # Bluesky pilot: cached API responses
 bluesky/raw/
+# Per-account Bluesky outputs (features, scores) stay local: not in the public repo
+bluesky/pilot_*.csv

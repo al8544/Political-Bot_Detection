@@ -30,4 +30,6 @@ python bluesky/fetch.py bluesky/handles_pilot.txt   # profiles + latest 200 feed
 python bluesky/features.py                          # writes bluesky/pilot_features.csv
 ```
 
+Per-account Bluesky outputs (`bluesky/pilot_features.csv`, `pilot_scores.csv`) are git-ignored and stay local (decisions D29). `python src/12_score_bluesky.py` scores the pilot accounts with the 14-feature Twitter model and writes aggregates only to `results/`.
+
 This is not part of `run_all.py`, and nothing is collected at scale.

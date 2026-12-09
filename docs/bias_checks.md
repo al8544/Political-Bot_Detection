@@ -103,3 +103,22 @@ Paired Italian-minus-American FPR: -0.75 points [-2.78, +0.80]; Italian higher i
 
 Final coefficients (fit on all accounts; standardized; positive = bot-like), sorted by |coef|: reply_rate -3.42, mention_rate -1.52, retweet_rate -1.49, gap_mean_hours -0.98, tweets_per_day -0.88, burstiness +0.79, gap_std_hours -0.78, url_rate -0.72, mean_tweet_len +0.59, followers_per_friend +0.37, statuses_per_follower -0.25, hour_entropy +0.12, has_geo_rate +0.09, active_hours -0.03, max_6h_share +0.01, duplicate_text_rate -0.01. The first 11 have the same sign in all 20 split fits; `hour_entropy` in 17, `has_geo_rate` 5, `active_hours` 11, `max_6h_share` 10, `duplicate_text_rate` 9 of 20. Table with ranges and plain-language readings of the top 10: `results/final_model_coefficients.csv`, `results/summary.md`.
 **Result:** reply, mention and retweet rates dominate; the three time-shape features are effectively unused.
+
+## 8. 14-feature model (shared with Bluesky) and Bluesky sanity check (11_final_model.py, 12_score_bluesky.py)
+Same 20 splits and settings as section 7 but without `mean_tweet_len` and `has_geo_rate`. Mean (16 features -> 14 features), paired difference [2.5%, 97.5%] (`results/final_model_14_vs_16.csv`):
+
+| Test set | F1 | ROC-AUC | False-positive rate % |
+|---|---|---|---|
+| Overall | 0.968 -> 0.962; -0.006 [-0.018, +0.005] | 0.996 -> 0.996; +0.0006 [-0.0004, +0.0023] | 1.68 -> 2.22; +0.54 [0.00, +1.40] (higher in 18/20) |
+| Italian | 0.979 -> 0.979; +0.000 | 0.997 -> 0.997; +0.0006 | 1.36 -> 1.34; -0.02 [-0.46, +0.69] |
+| American | 0.978 -> 0.971; -0.007 [-0.014, +0.001] | 0.995 -> 0.995; +0.0005 | 2.11 -> 3.41; +1.30 [+0.46, +2.50] (higher in 20/20) |
+
+Recall unchanged (0.978); overall precision 0.958 -> 0.945, American precision 0.977 -> 0.964 (lower in 20/20).
+**Result:** the 14-feature model is as good at ranking (AUC) but flags more American humans (+1.3 points); Italian humans are unaffected.
+
+Bluesky pilot, aggregate only (the model fit on all Twitter accounts; 10 hand-picked accounts; sanity check, not an evaluation):
+- self-labelled `bot` (4 accounts, 3 scored): mean bot probability 0.66, median 0.98, 2 of 3 at p >= 0.5;
+- other (6 accounts, 5 scored): mean 0.41, median 0.06, 2 of 5 at p >= 0.5;
+- not scored: 1 account with fewer than 20 items, 1 repost-only account (text features undefined);
+- 5 of the 8 scored accounts have `followers_per_friend` outside the Twitter training range, and 1 has `statuses_per_follower` outside it.
+**Result:** consistent with the labelled bots scoring higher, but the groups are tiny, the "other" group is not a human baseline (unlabelled does not mean human), and feature definitions and platform differ, so no accuracy claim is made. Aggregates: `results/bluesky_pilot_scores_summary.csv`.

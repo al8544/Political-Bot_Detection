@@ -76,6 +76,8 @@ The genuine tweets file is truncated by that PHP timeout, see [D5](decisions.md#
 | E13 | 1,481 | 1,456 | 1,213 | 268,040 |
 
 ## 06-09: cross-source bias test
-Scripts `06_features.py` (source-artifact check, `features.csv`), `07_splits.py`, `08_cross_source.py` and `09_bias_checks.py` write to `results/` (all committed). Method and decisions: [decisions.md](decisions.md) D10-D27; each check's result: [bias_checks.md](bias_checks.md); plain-language read: [../results/summary.md](../results/summary.md). `06_features.py` skips if `data/processed/features.csv` exists (delete it to rebuild).
+Scripts `06_features.py` (source-artifact check, `features.csv`), `07_splits.py`, `08_cross_source.py` and `09_bias_checks.py` write to `results/` (all committed). Method and decisions: [decisions.md](decisions.md) D10-D30; each check's result: [bias_checks.md](bias_checks.md); plain-language read: [../results/summary.md](../results/summary.md). `06_features.py` skips if `data/processed/features.csv` exists (delete it to rebuild).
 
 Scripts `10_time_features_sample.py` (time features on a 100-tweet sample per account) and `11_final_model.py` (final logistic regression, 20 splits, coefficients) extend the same flow; see [bias_checks.md](bias_checks.md) section 7 and decisions D24-D27.
+
+`11_final_model.py` also fits the 14-feature variant (shared with Bluesky). `12_score_bluesky.py` scores the Bluesky pilot accounts with it and writes aggregates only to `results/`; it needs the locally fetched Bluesky cache (see the README), so it is not part of `run_all.py`. Decisions D29-D30.
