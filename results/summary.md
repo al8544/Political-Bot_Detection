@@ -1,5 +1,88 @@
 # Bot detection across two human populations: summary
 
+## Team comparison: every final model, a combined ensemble, and a recommendation
+
+**Who built what.** (a) the 16-feature logistic regression: al8544 (Arianna Li). (b), (c) random forest and SVM, and (d) their ensemble with the logistic model: thaiminhnguyen06-eng (`src/15_randomforest_svm.py`). (e) the 12-feature, group-weighted random forest: ia2513-lang (`my_random_forest.py`). (f) a logistic regression on (e)'s 12 features and weights, and (g) a combined, calibrated ensemble of (a), (b), (c) and (e), were added for a fair comparison. The three original scripts were not changed; I reproduced their own outputs split by split (largest difference 0.00005, the rounding of the saved files) before using the reimplementations. All seven models use the same 20 account-level splits, nothing tuned on test data, and every number below is a mean over the 20 splits with the 2.5th-97.5th percentile range in brackets.
+
+### Headline table (pooled: trained on bots + both human sources; cross-source: trained on bots + one human source, false positives measured on ALL accounts of the other source; threshold 0.5)
+
+| Model | Author | Pooled F1 | ROC-AUC | FPR % overall | FPR % Italian | FPR % American | Recall at 2% FPR | Cross-source FPR %, Model A | Model B |
+|---|---|---|---|---|---|---|---|---|---|
+| (a) logistic, 16 features | al8544 | 0.968 [0.956, 0.978] | 0.996 | 1.68 [1.11, 2.17] | 1.36 | 2.11 | 0.981 | 5.4 [4.1, 7.1] | 2.4 [1.7, 3.6] |
+| (b) random forest, 16 features | thaiminhnguyen06-eng | 0.984 [0.980, 0.989] | 0.995 | 0.27 [0.00, 0.46] | 0.34 | 0.17 | 0.982 | 0.8 [0.5, 1.2] | 0.6 [0.3, 1.1] |
+| (c) SVM-RBF, 16 features | thaiminhnguyen06-eng | 0.975 [0.970, 0.982] | 0.995 | 0.56 [0.26, 0.86] | 0.66 | 0.43 | 0.978 | 1.6 [0.7, 2.7] | 1.3 [0.8, 2.2] |
+| (d) ensemble as written (a+b+c, raw probabilities) | thaiminhnguyen06-eng | 0.979 [0.973, 0.987] | 0.996 | 0.56 [0.12, 0.86] | 0.59 | 0.52 | 0.982 | 1.8 [1.2, 2.7] | 0.9 [0.7, 1.1] |
+| (e) random forest, 12 features, group weights | ia2513-lang | 0.983 [0.979, 0.990] | 0.996 | 0.30 [0.06, 0.53] | 0.38 | 0.19 | 0.982 | 0.7 [0.5, 1.1] | 0.5 [0.3, 0.8] |
+| (f) logistic, 12 features, group weights | ia2513-lang design, al8544 estimator | 0.961 [0.952, 0.972] | 0.996 | 2.25 [1.45, 3.16] | 1.40 | 3.41 | 0.977 | 4.8 [4.0, 5.4] | 1.2 [0.9, 1.5] |
+| (g) combined calibrated ensemble (a+b+c+e) | combined | 0.978 [0.971, 0.988] | 0.996 | 0.72 [0.33, 1.19] | 0.77 | 0.65 | 0.983 | 1.6 [1.0, 2.4] | 0.7 [0.5, 0.9] |
+
+### Finding 1: all models rank accounts equally well; the big differences at 0.5 are about the threshold
+
+ROC-AUC is 0.995-0.996 for every model, and the bot recall at a fixed 2% false-positive rate is 0.977-0.983 for all seven, i.e. effectively a tie. The forests, SVM and ensembles show 2-6 times fewer false positives than the logistic regression at the 0.5 cut-off (for example 0.27% vs 1.68% pooled), but that is mostly a property of their probability scales: the same models do not hold up better when each is set to the same false-positive rate on its own humans (next table). A forest's 0.5 and a logistic regression's 0.5 are different operating points.
+
+### Finding 2: with thresholds matched, the 12-feature models transfer best
+
+Threshold that gives 2% false positives on each model's own human test set, then applied to the humans it never saw:
+
+| Model | Bots caught, Model A / B (%) | Unseen-human FPR %, Model A | Model B | Own-source human FPR % at 0.5, A / B |
+|---|---|---|---|---|
+| (a) logistic, 16 features | 98.2 / 98.0 | 6.4 [4.5, 8.3] | 3.6 [1.5, 6.2] | 1.6 / 1.7 |
+| (b) random forest, 16 features | 98.3 / 98.2 | 7.1 [3.0, 13.6] | 3.0 [2.0, 4.5] | 0.6 / 0.3 |
+| (c) SVM-RBF, 16 features | 97.6 / 97.8 | 6.8 [3.7, 10.3] | 3.7 [2.5, 5.7] | 0.6 / 0.6 |
+| (d) ensemble as written (a+b+c, raw probabilities) | 98.3 / 98.3 | 6.5 [3.7, 9.2] | 3.1 [1.3, 5.4] | 0.7 / 0.6 |
+| (e) random forest, 12 features, group weights | 98.5 / 98.2 | 4.6 [2.9, 6.0] | 2.7 [1.2, 3.5] | 0.8 / 0.4 |
+| (f) logistic, 12 features, group weights | 98.0 / 97.5 | 5.8 [4.4, 8.1] | 1.0 [0.5, 1.9] | 1.7 / 3.0 |
+| (g) combined calibrated ensemble (a+b+c+e) | 98.3 / 98.3 | 6.0 [3.9, 9.0] | 2.8 [1.2, 4.9] | 0.9 / 0.4 |
+
+The two models using the 12 features (e, f) have the lowest unseen-human false-positive rates (3.6% and 3.4% averaged over A and B), against 4.8-5.3% for the four 16-feature models (and 4.4% for the combined ensemble). The forest on 16 features (b) is no better than the logistic regression (a) here (A: 7.1% vs 6.4%; B: 3.0% vs 3.6%), so the apparent advantage of the forest at 0.5 was mainly calibration. The 12 features also make the two human groups far harder to tell apart: E13 vs American humans, logistic regression, 5-fold CV x 20 fold assignments: **16 features** ROC-AUC 0.853 [0.851, 0.855] (top 5, positive = American: mean_tweet_len (-1.20); followers_per_friend (+1.03); active_hours (+0.67); url_rate (+0.65); statuses_per_follower (+0.58)); **12 features** ROC-AUC 0.713 [0.710, 0.715] (top 5: tweets_per_day (+0.78); mention_rate (-0.77); hour_entropy (+0.71); duplicate_text_rate (+0.64); reply_rate (+0.59)). Dropping population-sensitive features helps transfer for logistic regression and forest alike.
+
+### Paired comparison with the 16-feature logistic regression (a), same splits
+
+Difference (model minus (a)) with range, and in how many of the 20 splits the model is better:
+
+| Model vs (a) | pooled F1 (higher = better) | pooled FPR % (lower = better) | cross-source FPR %, A | cross-source FPR %, B |
+|---|---|---|---|---|
+| (b) random forest, 16 features | +0.016 [+0.007, +0.026], better in 20/20 | -1.413 [-1.978, -0.851], better in 20/20 | -4.648 [-6.383, -3.191], better in 20/20 | -1.779 [-2.787, -1.027], better in 20/20 |
+| (c) SVM-RBF, 16 features | +0.007 [-0.001, +0.017], better in 19/20 | -1.117 [-1.715, -0.457], better in 20/20 | -3.823 [-5.253, -2.493], better in 20/20 | -1.061 [-1.796, -0.170], better in 20/20 |
+| (d) ensemble as written (a+b+c, raw probabilities) | +0.011 [+0.001, +0.024], better in 19/20 | -1.117 [-1.853, -0.526], better in 20/20 | -3.573 [-4.789, -2.727], better in 20/20 | -1.518 [-2.418, -0.893], better in 20/20 |
+| (e) random forest, 12 features, group weights | +0.015 [+0.006, +0.027], better in 20/20 | -1.386 [-2.040, -0.650], better in 20/20 | -4.689 [-6.339, -3.283], better in 20/20 | -1.868 [-3.043, -1.023], better in 20/20 |
+| (f) logistic, 12 features, group weights | -0.007 [-0.015, +0.001], better in 2/20 | +0.572 [+0.000, +1.120], better in 0/20 | -0.561 [-1.916, +0.283], better in 15/20 | -1.175 [-2.215, -0.409], better in 20/20 |
+| (g) combined calibrated ensemble (a+b+c+e) | +0.010 [+0.002, +0.021], better in 20/20 | -0.966 [-1.652, -0.325], better in 20/20 | -3.841 [-4.974, -2.824], better in 20/20 | -1.683 [-2.764, -0.994], better in 20/20 |
+
+Weighting both human groups equally (f vs (a) is not a pure test, it also drops four features) did not narrow the logistic false-positive gap between Italian and American humans: it widened to 2.0 points (Italian 1.4%, American 3.4%).
+
+### Combined ensemble (g)
+
+Soft vote of (a), (b), (c) and (e), each on its own features, equal weights fixed in advance, each member calibrated on training data only to one common prior (so the probabilities can be averaged). It is as good as the individual models on ranking (AUC 0.996, recall at 2% FPR 0.983, the highest by a hair), but it does not beat the best single model on any ranking criterion (cross-source FPR 1.14% vs 0.62% for (e); pooled F1 0.978 vs 0.983) and needs four models plus calibration. The ensemble as written by the teammate (d) averages uncalibrated probabilities; it scores lower pooled F1 (0.979) than its own forest alone (0.984).
+
+### Ranking, and the recommendation
+
+| Model | Rank at 0.5 | Cross-source FPR % (mean of A, B) | FPR gap Italian vs American (pts) | Pooled F1 | Rank at matched thresholds | Cross-source FPR % at own-2% threshold (mean of A, B) |
+|---|---|---|---|---|---|---|
+| (e) random forest, 12 features, group weights | 1 | 0.62 | 0.19 | 0.983 | 2 | 3.62 |
+| (b) random forest, 16 features | 2 | 0.69 | 0.17 | 0.984 | 6 | 5.07 |
+| (g) combined calibrated ensemble (a+b+c+e) | 3 | 1.14 | 0.12 | 0.978 | 3 | 4.39 |
+| (d) ensemble as written (a+b+c, raw probabilities) | 4 | 1.36 | 0.07 | 0.979 | 4 | 4.83 |
+| (c) SVM-RBF, 16 features | 5 | 1.46 | 0.23 | 0.975 | 7 | 5.26 |
+| (f) logistic, 12 features, group weights | 6 | 3.03 | 2.02 | 0.961 | 1 | 3.38 |
+| (a) logistic, 16 features | 7 | 3.90 | 0.75 | 0.968 | 5 | 4.98 |
+
+Ranking at 0.5 follows your rule (cross-source false-positive rate first, then the false-positive gap between human groups, then pooled F1); the last two columns repeat it with the matched-threshold cross-source rate because of finding 1.
+
+**Recommended final model: (e), ia2513-lang's 12-feature group-weighted random forest.** It ranks first by the stated rule (mean cross-source false positives 0.62%: 0.71% for A and 0.54% for B), though it is statistically tied at 0.5 with the 16-feature forest (b): the paired difference in cross-source rate is 0.04 points [-0.23, +0.23] for A and 0.09 [-0.21, +0.55] for B, pooled F1 differs by 0.001. The tie breaks in (e)'s favour at matched thresholds (3.6% vs 5.1% unseen false positives; for Model A the forest on 16 features is 2.6 points worse, range -0.7 to +8.4, worse in 16 of 20 splits, so suggestive and not conclusive) and on the human-vs-human check. It has the same discrimination as everything else with the lowest dependence on features that identify the human population.
+
+**When simpler is better.** Since every model ranks accounts equally well, what is being chosen is mostly calibration, robustness to population shift, and explainability. If you need coefficients to explain decisions, or the Bluesky analysis, a plain logistic regression is a defensible choice: the 12-feature logistic regression (f) has the best matched-threshold transfer for Model B (1.0%) and the same bot recall, but its default 0.5 threshold flags 2.3% of humans pooled and 3.4% of American humans, so it would need a threshold chosen on training data (not tested here). The combined ensemble (g) is not worth the added complexity. The most useful lever in this data was pruning population-sensitive features, not the choice of algorithm.
+
+### What the bias audit found in each script (details and fixes in `docs/bias_checks.md` section 10, `results/team_model_audit.csv`)
+
+- **16-feature logistic (al8544):** keeps four population-sensitive features (tweet length, followers per friend, statuses per follower, active hours); class weighting leaves Italian humans 57% of the human weight. Medium/Low.
+- **Random forest, SVM, ensemble (thaiminhnguyen06-eng):** same 16 features; the SVM's probabilities are calibrated to the training prior, so its 0.5 is a stricter operating point; the ensemble averages probabilities on different scales (Medium-High). Splits, scaling, tuning and NaN handling are clean.
+- **12-feature forest (ia2513-lang):** the choice of which features to drop was informed by analyses on all accounts including test accounts (Low-Medium); keeps `has_geo_rate` (we measured it as unused, about zero importance); impurity importance computed on all accounts; no NaN check after a merge; pooled-only (no cross-source test). Splits, group weights and fixed hyperparameters are sound.
+- **Reliance on the suspected-bias features:** shuffling any of the five suspected features changes AUC by at most 0.001 in every model, so none of them drives the bot score; every model is driven by `mention_rate`, `reply_rate` and `retweet_rate`. That also means all models share the biggest limit: this bot family barely interacts with anyone, so high scores say little about other bots.
+
+---
+
+
 ## Final model
 
 **What it is.** One logistic regression (standardized features, `class_weight="balanced"`, nothing tuned) on feature set (c): 16 behavioural features, with no hashtag rate, no clock-based hour features, no dates, account age or location. Trained on bots plus **both** human sources (Italian E13 and American `genuine_accounts`), 70/30 by account, repeated over **20 random splits**. The three time-of-day-shape features (`hour_entropy`, `max_6h_share`, `active_hours`) were recomputed on a fixed random sample of 100 tweets per account, so they no longer depend on how many tweets an account has. 132 accounts have fewer than 100 tweets and use all of them (111 Italian, 21 American, no bots); the other 3,394 were sampled down to 100.

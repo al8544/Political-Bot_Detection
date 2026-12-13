@@ -151,3 +151,94 @@ Ten `users.csv` features (decisions D31-D32); mean [2.5%, 97.5%] over 20 splits 
 **Coefficients** (`results/profile_model_coefficients.csv`, fit on all 5,946; positive = bot-like): favourites_per_status -5.31, has_url -1.43, name_similarity +1.24, statuses_per_follower -0.55, followers_per_friend +0.49, listed_per_follower -0.34, description_length -0.21, digits_in_screen_name -0.20, has_description +0.20, default_profile_image -0.00. Nine of ten keep the same sign in all 20 split fits (default_profile_image: 5).
 
 **Result:** profile fields alone are a clearly weaker and more source-dependent basis for detection than behaviour. One field, favourites per status, does most of the work and is also the main difference between the two human populations, so Italian humans are flagged 23-29% of the time and an American-trained logistic model flags 41.5% of them.
+
+## 10. Team models: bias audit, head-to-head comparison, combined ensemble (src/team_models.py, src/16_compare_models.py)
+
+Authors: (a) al8544, (b)/(c)/(d) thaiminhnguyen06-eng, (e) ia2513-lang, (f) and (g) built for the comparison (decisions D33-D36). Same 20 splits, nothing tuned on test data. Ranges are 2.5th-97.5th percentiles over the 20 splits.
+
+### 10.1 Bias audit (done from the code before anything was run; last column added after running)
+| Script | Author | Issue | Severity | Fix applied | After running |
+|---|---|---|---|---|---|
+| src/08, src/11 (16-feature logistic) | al8544 | Keeps four population-biased features (mean_tweet_len, followers_per_friend, statuses_per_follower, active_hours) among its 16; excludes clock-hour blocks and hashtag_rate. Also keeps has_geo_rate (0.6% of bots have any geotag vs 23% of humans). | Medium | none (design choice, already documented D18-D21); measured by the 14-feature test and model (e) | Checked: shuffling any of the five suspected features costs at most 0.001 AUC in every model (has_geo_rate about 0), so none drives bot-vs-human scoring; but the 16-feature set separates E13 from American humans with AUC 0.853 vs 0.713 for the 12-feature set, so they matter for population shift. |
+| src/08, src/11 (16-feature logistic) | al8544 | class_weight='balanced' balances bots vs humans but not Italian vs American humans: in training the Italian group carries 57% of the human weight, the American 43%, so the pooled model optimizes mostly for Italian humans' errors. | Low | none; model (f) tests group weights | Checked: group weights (f) did NOT narrow the logistic FPR gap (2.0 points vs 0.75 for (a)); with the 12 features American humans are flagged 3.4% vs Italian 1.4%. |
+| src/15 (RF, SVM, ensemble) | thaiminhnguyen06-eng | Uses the same 16 features as src/11, so it inherits the four population-biased features; a forest or RBF kernel can use them non-linearly (thresholds, interactions), not just linearly. | Medium | none (design choice; flagged) | Checked: shuffling any of the five suspected features costs at most 0.001 AUC in every model (has_geo_rate about 0), so none drives bot-vs-human scoring; but the 16-feature set separates E13 from American humans with AUC 0.853 vs 0.713 for the 12-feature set, so they matter for population shift. |
+| src/15 (RF, SVM, ensemble) | thaiminhnguyen06-eng | class_weight='balanced_subsample' (RF) / 'balanced' (SVM): class-level only, same limitation as the logistic model (Italian humans 57% of human weight). | Low | none | Same class-level weighting as (a); no separate effect measured. |
+| src/15 (RF, SVM, ensemble) | thaiminhnguyen06-eng | SVC(probability=True) Platt-scales on the unweighted training distribution (about 28% bots) although the SVM is trained with balanced weights, so 0.5 on SVM probabilities is a stricter operating point than 0.5 on the balanced logistic/RF probabilities. predict_proba can also disagree with predict. | Medium | none to the original; fixed-FPR recall added so models are compared at equal false-positive rates | Confirmed: SVM pooled FPR at 0.5 is 0.57% vs 1.68% for logistic, yet recall at a fixed 2% FPR is 0.978 vs 0.981: the 0.5 operating points differ, the ranking quality does not. |
+| src/15 (RF, SVM, ensemble) | thaiminhnguyen06-eng | The ensemble averages raw logistic, RF and SVM probabilities that are not on a common scale (different calibration and implicit priors), so the 0.5 vote threshold is not a meaningful majority and the ensemble has no independent calibration. | Medium-High | original reported as written (model d); a calibrated version is built as the combined ensemble (g) | Confirmed: (d) averages members on different scales; its pooled F1 is below the forest alone, and the calibrated version (g) does not beat the best single model on cross-source FPR. |
+| src/15 (RF, SVM, ensemble) | thaiminhnguyen06-eng | All three members share the same 16 features and the same preprocessing, and the logistic member is the same model as (a), so diversity is low and the ensemble cannot fix a bias shared by the features. | Low | none | Confirmed: (d) is no better than its best member on pooled F1 (0.979 vs 0.984 for the forest). |
+| src/15 (RF, SVM, ensemble) | thaiminhnguyen06-eng | Splits are the team's 20 (seeds 0-19) by account; hyperparameters fixed a priori; log1p and StandardScaler are fit inside the training pipeline; asserts no NaN after merging the sampled time features; cross-source evaluates ALL accounts of the unseen human source. No leakage found. | OK | none needed | Confirmed: my reimplementation reproduces the script's own outputs split by split (max difference 0.00005, the rounding of the stored files). |
+| src/15 (RF, SVM, ensemble) | thaiminhnguyen06-eng | No permutation importance or fixed-false-positive comparison; writes results/ensemble_*.csv. | Low | added in the comparison runner | Added in script 16. |
+| my_random_forest.py | ia2513-lang | 12 features exclude the clock-hour blocks, hashtag_rate and the four population-biased features, but keep has_geo_rate (0.6% of bots have any geotag vs 23% of humans): a strong, easily exploited cue that is specific to 2012-2015 Twitter and cannot be computed on Bluesky. | Low | none (flagged; importance measured) | Checked: has_geo_rate importance is about 0 (-0.0004 to +0.0003 AUC) in forests and logistic alike, so the feared shortcut is not used; severity lowered to Low. |
+| my_random_forest.py | ia2513-lang | The choice of which features to drop came from human-vs-human and single-feature analyses computed on ALL accounts, including the test accounts, so test data informed feature selection (on a bias criterion, not accuracy). | Low-Medium | none (cannot be undone without redoing the selection on training data only); flagged | nan |
+| my_random_forest.py | ia2513-lang | Group weights (bots 50%, Italian 25%, American 25%) keep the bot/human balance of class_weight='balanced' but also equalize the two human groups; it optimizes each human group's errors equally. This is the one real difference from class weighting, and the reason model (f) exists. | Info | none | Checked: for forests the group weights make no measurable difference to the FPR gap (0.19 points for (e), 0.17 for (b)); the weighted logistic (f) has a larger gap (2.0 points) than (a) (0.75). |
+| my_random_forest.py | ia2513-lang | Weights are defined only for the pooled model (three groups); with a single human group (cross-source) make_weights would divide by zero for the absent group. No cross-source test exists in the script. | Low | comparison runner uses bots 50% / the one human group 50% for cross-source | Handled in script 16: cross-source uses bots 50% / the single human group 50% (reproduces the pooled weights when both groups are present). |
+| my_random_forest.py | ia2513-lang | Merges the three time features from time_features_sample100.csv with no NaN check; scikit-learn's forest accepts NaN silently, so a failed merge would go unnoticed. (No NaN today.) | Low | runner asserts no NaN | Script 16 asserts no NaN; none found. |
+| my_random_forest.py | ia2513-lang | Reports impurity-based importance from a model fit on ALL accounts (including test accounts); impurity importance favours continuous features and is not a held-out measure. | Low-Medium | permutation importance on held-out test data in the runner | Permutation importance (held-out) agrees with the script's ranking at the top: mention_rate first, then reply/retweet rates. |
+| my_random_forest.py | ia2513-lang | Uses the team's 20 splits by account, hyperparameters fixed a priori, no scaling needed; random_state=0 is fixed across all 20 splits (model randomness is not varied, so ranges are slightly narrower). | OK | none needed | Confirmed: reproduced exactly (max difference 0.00005 vs this script's rf_by_split.csv). |
+| all scripts | all | One bot family (social_spambots_1) and two human populations from 2012-2015; all models share these limits. | Info | none | nan |
+
+### 10.2 Pooled and cross-source results (threshold 0.5)
+| Model | Author | Pooled F1 | ROC-AUC | FPR % overall | FPR % Italian | FPR % American | Recall at 2% FPR | Cross-source FPR %, Model A | Model B |
+|---|---|---|---|---|---|---|---|---|---|
+| (a) logistic, 16 features | al8544 | 0.968 [0.956, 0.978] | 0.996 | 1.68 [1.11, 2.17] | 1.36 | 2.11 | 0.981 | 5.4 [4.1, 7.1] | 2.4 [1.7, 3.6] |
+| (b) random forest, 16 features | thaiminhnguyen06-eng | 0.984 [0.980, 0.989] | 0.995 | 0.27 [0.00, 0.46] | 0.34 | 0.17 | 0.982 | 0.8 [0.5, 1.2] | 0.6 [0.3, 1.1] |
+| (c) SVM-RBF, 16 features | thaiminhnguyen06-eng | 0.975 [0.970, 0.982] | 0.995 | 0.56 [0.26, 0.86] | 0.66 | 0.43 | 0.978 | 1.6 [0.7, 2.7] | 1.3 [0.8, 2.2] |
+| (d) ensemble as written (a+b+c, raw probabilities) | thaiminhnguyen06-eng | 0.979 [0.973, 0.987] | 0.996 | 0.56 [0.12, 0.86] | 0.59 | 0.52 | 0.982 | 1.8 [1.2, 2.7] | 0.9 [0.7, 1.1] |
+| (e) random forest, 12 features, group weights | ia2513-lang | 0.983 [0.979, 0.990] | 0.996 | 0.30 [0.06, 0.53] | 0.38 | 0.19 | 0.982 | 0.7 [0.5, 1.1] | 0.5 [0.3, 0.8] |
+| (f) logistic, 12 features, group weights | ia2513-lang design, al8544 estimator | 0.961 [0.952, 0.972] | 0.996 | 2.25 [1.45, 3.16] | 1.40 | 3.41 | 0.977 | 4.8 [4.0, 5.4] | 1.2 [0.9, 1.5] |
+| (g) combined calibrated ensemble (a+b+c+e) | combined | 0.978 [0.971, 0.988] | 0.996 | 0.72 [0.33, 1.19] | 0.77 | 0.65 | 0.983 | 1.6 [1.0, 2.4] | 0.7 [0.5, 0.9] |
+
+Per-split data: `results/team_pooled_by_split.csv`, `team_cross_by_split.csv`; summaries `team_pooled_results.csv`, `team_cross_results.csv` (all metrics with ranges).
+
+### 10.3 Equal footing: threshold transfer at a fixed 2% false-positive rate
+Recall at 2% FPR is read off each test set's ROC curve (pooled column above). For cross-source, the threshold giving 2% FPR on the model's own human test set is applied to the unseen human source:
+| Model | Bots caught, Model A / B (%) | Unseen-human FPR %, Model A | Model B | Own-source human FPR % at 0.5, A / B |
+|---|---|---|---|---|
+| (a) logistic, 16 features | 98.2 / 98.0 | 6.4 [4.5, 8.3] | 3.6 [1.5, 6.2] | 1.6 / 1.7 |
+| (b) random forest, 16 features | 98.3 / 98.2 | 7.1 [3.0, 13.6] | 3.0 [2.0, 4.5] | 0.6 / 0.3 |
+| (c) SVM-RBF, 16 features | 97.6 / 97.8 | 6.8 [3.7, 10.3] | 3.7 [2.5, 5.7] | 0.6 / 0.6 |
+| (d) ensemble as written (a+b+c, raw probabilities) | 98.3 / 98.3 | 6.5 [3.7, 9.2] | 3.1 [1.3, 5.4] | 0.7 / 0.6 |
+| (e) random forest, 12 features, group weights | 98.5 / 98.2 | 4.6 [2.9, 6.0] | 2.7 [1.2, 3.5] | 0.8 / 0.4 |
+| (f) logistic, 12 features, group weights | 98.0 / 97.5 | 5.8 [4.4, 8.1] | 1.0 [0.5, 1.9] | 1.7 / 3.0 |
+| (g) combined calibrated ensemble (a+b+c+e) | 98.3 / 98.3 | 6.0 [3.9, 9.0] | 2.8 [1.2, 4.9] | 0.9 / 0.4 |
+
+### 10.4 Paired comparison with (a) (`results/team_paired_vs_a.csv`)
+| Model vs (a) | pooled F1 (higher = better) | pooled FPR % (lower = better) | cross-source FPR %, A | cross-source FPR %, B |
+|---|---|---|---|---|
+| (b) random forest, 16 features | +0.016 [+0.007, +0.026], better in 20/20 | -1.413 [-1.978, -0.851], better in 20/20 | -4.648 [-6.383, -3.191], better in 20/20 | -1.779 [-2.787, -1.027], better in 20/20 |
+| (c) SVM-RBF, 16 features | +0.007 [-0.001, +0.017], better in 19/20 | -1.117 [-1.715, -0.457], better in 20/20 | -3.823 [-5.253, -2.493], better in 20/20 | -1.061 [-1.796, -0.170], better in 20/20 |
+| (d) ensemble as written (a+b+c, raw probabilities) | +0.011 [+0.001, +0.024], better in 19/20 | -1.117 [-1.853, -0.526], better in 20/20 | -3.573 [-4.789, -2.727], better in 20/20 | -1.518 [-2.418, -0.893], better in 20/20 |
+| (e) random forest, 12 features, group weights | +0.015 [+0.006, +0.027], better in 20/20 | -1.386 [-2.040, -0.650], better in 20/20 | -4.689 [-6.339, -3.283], better in 20/20 | -1.868 [-3.043, -1.023], better in 20/20 |
+| (f) logistic, 12 features, group weights | -0.007 [-0.015, +0.001], better in 2/20 | +0.572 [+0.000, +1.120], better in 0/20 | -0.561 [-1.916, +0.283], better in 15/20 | -1.175 [-2.215, -0.409], better in 20/20 |
+| (g) combined calibrated ensemble (a+b+c+e) | +0.010 [+0.002, +0.021], better in 20/20 | -0.966 [-1.652, -0.325], better in 20/20 | -3.841 [-4.974, -2.824], better in 20/20 | -1.683 [-2.764, -0.994], better in 20/20 |
+
+Against the first-ranked model (e) (`results/team_paired_vs_top_ranked.csv`, chosen after seeing the ranking): the 16-feature forest (b) is indistinguishable at 0.5 (pooled F1 +0.001, cross-source A +0.04 [-0.23, +0.23], B +0.09 [-0.21, +0.55] relative to (e)); every other model except (b) is worse than (e) on pooled F1 in 18-20 of 20 splits, and on cross-source A at 0.5 in 19-20 of 20 splits (the SVM's range includes 0). At matched thresholds, (f) is better than (e) for Model B (-1.68 [-2.51, -0.36], 20/20) while (e) is better than all 16-feature models for Model A in 16-19 of 20 splits with ranges that include 0 except (a).
+
+### 10.5 Permutation importance (held-out test sets, 3 shuffles per feature and split)
+| Model | Top 5 features by permutation importance (mean AUC drop on held-out test sets) |
+|---|---|
+| (a) logistic, 16 features | reply_rate 0.077; mention_rate 0.010; retweet_rate 0.005; gap_mean_hours 0.001; url_rate 0.001 |
+| (b) random forest, 16 features | mention_rate 0.026; reply_rate 0.003; retweet_rate 0.002; gap_std_hours 0.001; tweets_per_day 0.001 |
+| (c) SVM-RBF, 16 features | mention_rate 0.025; reply_rate 0.008; retweet_rate 0.001; url_rate 0.001; mean_tweet_len 0.001 |
+| (d) ensemble as written (a+b+c, raw probabilities) | mention_rate 0.012; reply_rate 0.009; retweet_rate 0.002; gap_std_hours 0.001; gap_mean_hours 0.001 |
+| (e) random forest, 12 features, group weights | mention_rate 0.025; reply_rate 0.003; retweet_rate 0.002; gap_std_hours 0.002; tweets_per_day 0.001 |
+| (f) logistic, 12 features, group weights | reply_rate 0.115; retweet_rate 0.010; mention_rate 0.008; gap_mean_hours 0.001; url_rate 0.001 |
+| (g) combined calibrated ensemble (a+b+c+e) | mention_rate 0.012; reply_rate 0.005; retweet_rate 0.002; gap_std_hours 0.001; gap_mean_hours 0.001 |
+
+Full table: `results/team_permutation_all_features.csv`. The five suspected-bias features (mean_tweet_len, followers_per_friend, statuses_per_follower, active_hours, has_geo_rate) cost at most 0.001 AUC in any model. Permutation importance understates features that are redundant with strong ones, so this says they do not drive the bot score, not that they are harmless for population shift.
+
+### 10.6 Human vs human by feature set
+E13 vs American humans, logistic regression, 5-fold CV x 20 fold assignments: **16 features** ROC-AUC 0.853 [0.851, 0.855] (top 5, positive = American: mean_tweet_len (-1.20); followers_per_friend (+1.03); active_hours (+0.67); url_rate (+0.65); statuses_per_follower (+0.58)); **12 features** ROC-AUC 0.713 [0.710, 0.715] (top 5: tweets_per_day (+0.78); mention_rate (-0.77); hour_entropy (+0.71); duplicate_text_rate (+0.64); reply_rate (+0.59)).
+
+### 10.7 Ranking (`results/team_ranking.csv`)
+| Model | Rank at 0.5 | Cross-source FPR % (mean of A, B) | FPR gap Italian vs American (pts) | Pooled F1 | Rank at matched thresholds | Cross-source FPR % at own-2% threshold (mean of A, B) |
+|---|---|---|---|---|---|---|
+| (e) random forest, 12 features, group weights | 1 | 0.62 | 0.19 | 0.983 | 2 | 3.62 |
+| (b) random forest, 16 features | 2 | 0.69 | 0.17 | 0.984 | 6 | 5.07 |
+| (g) combined calibrated ensemble (a+b+c+e) | 3 | 1.14 | 0.12 | 0.978 | 3 | 4.39 |
+| (d) ensemble as written (a+b+c, raw probabilities) | 4 | 1.36 | 0.07 | 0.979 | 4 | 4.83 |
+| (c) SVM-RBF, 16 features | 5 | 1.46 | 0.23 | 0.975 | 7 | 5.26 |
+| (f) logistic, 12 features, group weights | 6 | 3.03 | 2.02 | 0.961 | 1 | 3.38 |
+| (a) logistic, 16 features | 7 | 3.90 | 0.75 | 0.968 | 5 | 4.98 |
+
+**Result:** all seven models discriminate equally (AUC 0.995-0.996, recall at 2% FPR 0.977-0.983); differences at 0.5 are mostly calibration; the 12-feature models transfer best at matched thresholds and make the two human populations hardest to tell apart (AUC 0.713 vs 0.853); the calibrated combined ensemble does not beat the best single model. Recommendation: (e) (decisions D36).

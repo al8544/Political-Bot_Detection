@@ -6,6 +6,7 @@ Data pipeline for a bot-detection project built on the Bot Repository's cresci-2
 - Cleaning steps, key numbers and per-script docs: [docs/cleaning.md](docs/cleaning.md)
 - Why each choice was made: [docs/decisions.md](docs/decisions.md)
 - Cross-source bias test: results in [results/summary.md](results/summary.md), per-check results in [docs/bias_checks.md](docs/bias_checks.md)
+- Team comparison of all final models (logistic: al8544; random forest, SVM, ensemble: thaiminhnguyen06-eng; 12-feature forest: ia2513-lang), a combined ensemble and a recommendation: first section of [results/summary.md](results/summary.md)
 - Includes a profile-only model (users.csv fields, no tweets) compared with the tweet model: see the last section of [results/summary.md](results/summary.md)
 - Settings (paths, 200-tweet cap, 20-tweet minimum, bot country rule): [src/config.py](src/config.py)
 

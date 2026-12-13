@@ -1,0 +1,8 @@
+model,name,cross_source_fpr_mean_AB,cross_A,cross_B,transfer_fpr_mean_AB,transfer_A,transfer_B,fpr_gap_italian_vs_american,pooled_f1,pooled_fpr,recall_at_2pct_fpr,rank_at_0.5,rank_threshold_transfer
+e,"(e) random forest, 12 features, group weights",0.622,0.709,0.536,3.622,4.555,2.689,0.192,0.983,0.296,0.982,1,2
+b,"(b) random forest, 16 features",0.688,0.751,0.625,5.069,7.127,3.012,0.173,0.984,0.269,0.982,2,6
+g,(g) combined calibrated ensemble (a+b+c+e),1.139,1.557,0.721,4.386,6.001,2.771,0.118,0.978,0.716,0.983,3,3
+d,"(d) ensemble as written (a+b+c, raw probabilities)",1.356,1.826,0.886,4.834,6.52,3.149,0.07,0.979,0.565,0.982,4,4
+c,"(c) SVM-RBF, 16 features",1.459,1.576,1.343,5.26,6.821,3.698,0.232,0.975,0.565,0.978,5,7
+f,"(f) logistic, 12 features, group weights",3.034,4.838,1.229,3.378,5.751,1.006,2.015,0.961,2.254,0.977,6,1
+a,"(a) logistic, 16 features",3.901,5.399,2.404,4.983,6.367,3.599,0.753,0.968,1.682,0.981,7,5

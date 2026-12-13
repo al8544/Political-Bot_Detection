@@ -1,0 +1,43 @@
+comparison,model,mean_a,mean_model,mean_diff_model_minus_a,diff_lo,diff_hi,splits_model_better,splits_model_worse
+pooled F1 (overall),b,0.968,0.9838,0.0159,0.0072,0.0264,20,0
+pooled F1 (overall),c,0.968,0.9753,0.0074,-0.0014,0.0171,19,1
+pooled F1 (overall),d,0.968,0.9789,0.0109,0.0012,0.0239,19,1
+pooled F1 (overall),e,0.968,0.9832,0.0153,0.0064,0.0272,20,0
+pooled F1 (overall),f,0.968,0.9612,-0.0067,-0.0151,0.0012,2,16
+pooled F1 (overall),g,0.968,0.9783,0.0103,0.0022,0.0215,20,0
+pooled FPR % (overall),b,1.682,0.2694,-1.4126,-1.9777,-0.8509,20,0
+pooled FPR % (overall),c,1.682,0.565,-1.117,-1.7148,-0.4566,20,0
+pooled FPR % (overall),d,1.682,0.565,-1.117,-1.8528,-0.5256,20,0
+pooled FPR % (overall),e,1.682,0.2957,-1.3863,-2.0401,-0.6505,20,0
+pooled FPR % (overall),f,1.682,2.2536,0.5716,0.0,1.1202,0,18
+pooled FPR % (overall),g,1.682,0.7162,-0.9658,-1.6524,-0.3252,20,0
+pooled FPR % (Italian),b,1.3616,0.3432,-1.0183,-1.722,0.0,18,0
+pooled FPR % (Italian),c,1.3616,0.6636,-0.6979,-1.4931,0.1201,18,1
+pooled FPR % (Italian),d,1.3616,0.595,-0.7666,-1.722,0.0,18,0
+pooled FPR % (Italian),e,1.3616,0.3776,-0.984,-1.722,0.1201,18,1
+pooled FPR % (Italian),f,1.3616,1.3959,0.0343,-0.349,0.6865,7,5
+pooled FPR % (Italian),g,1.3616,0.7666,-0.595,-1.4931,0.1201,16,1
+pooled FPR % (American),b,2.1142,0.1698,-1.9444,-2.9398,-0.6173,20,0
+pooled FPR % (American),c,2.1142,0.4321,-1.6821,-2.9398,-0.4552,20,0
+pooled FPR % (American),d,2.1142,0.5247,-1.5895,-2.6312,-0.3086,20,0
+pooled FPR % (American),e,2.1142,0.1852,-1.929,-3.1019,-0.7639,20,0
+pooled FPR % (American),f,2.1142,3.4105,1.2963,0.3086,2.4846,0,20
+pooled FPR % (American),g,2.1142,0.6481,-1.466,-2.6312,-0.3086,20,0
+recall at 2% FPR (overall),b,0.9805,0.9824,0.0018,-0.0051,0.0201,6,7
+recall at 2% FPR (overall),c,0.9805,0.9777,-0.0029,-0.0134,0.0102,3,13
+recall at 2% FPR (overall),d,0.9805,0.9822,0.0017,-0.0051,0.0136,7,5
+recall at 2% FPR (overall),e,0.9805,0.982,0.0015,-0.0051,0.0169,6,8
+recall at 2% FPR (overall),f,0.9805,0.9768,-0.0037,-0.0152,0.0018,1,12
+recall at 2% FPR (overall),g,0.9805,0.9826,0.002,-0.0051,0.0152,8,6
+cross-source FPR % Model A,b,5.3985,0.7507,-4.6478,-6.3832,-3.1905,20,0
+cross-source FPR % Model A,c,5.3985,1.5755,-3.823,-5.2525,-2.493,20,0
+cross-source FPR % Model A,d,5.3985,1.8258,-3.5728,-4.7892,-2.7271,20,0
+cross-source FPR % Model A,e,5.3985,0.709,-4.6895,-6.3392,-3.2831,20,0
+cross-source FPR % Model A,f,5.3985,4.8378,-0.5607,-1.9161,0.2827,15,3
+cross-source FPR % Model A,g,5.3985,1.557,-3.8415,-4.9745,-2.8244,20,0
+cross-source FPR % Model B,b,2.4038,0.625,-1.7788,-2.7867,-1.0268,20,0
+cross-source FPR % Model B,c,2.4038,1.3427,-1.0611,-1.796,-0.17,20,0
+cross-source FPR % Model B,d,2.4038,0.886,-1.5179,-2.4176,-0.8929,20,0
+cross-source FPR % Model B,e,2.4038,0.5357,-1.8681,-3.0426,-1.0234,20,0
+cross-source FPR % Model B,f,2.4038,1.2294,-1.1745,-2.215,-0.4087,20,0
+cross-source FPR % Model B,g,2.4038,0.7212,-1.6827,-2.7644,-0.9942,20,0
