@@ -15,3 +15,6 @@ bluesky/raw/
 bluesky/pilot_*.csv
 # Local handle list (names third-party accounts); format in handles_pilot.example.txt
 bluesky/handles_pilot.txt
+
+# Local outputs of my_random_forest.py
+results_mine/
