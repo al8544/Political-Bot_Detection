@@ -13,7 +13,7 @@ SCRIPTS = ["01_download.py", "02_load_clean.py", "03_country_labels.py", "04_eda
            "06_features.py", "07_splits.py", "08_cross_source.py", "09_bias_checks.py",
            "10_time_features_sample.py", "11_final_model.py",
            "13_profile_features.py", "14_profile_models.py",
-           "15_randomforest_svm.py", "16_compare_models.py", "17_final_report.py"]
+           "15_randomforest_svm.py", "16_compare_models.py", "17_final_report.py", "18_report_figures.py"]
 SCRIPTS = [f"src/{s}" for s in SCRIPTS] + ["my_random_forest.py"]
 
 for s in SCRIPTS:
