@@ -1,0 +1,13 @@
+feature,importance_mean,lo,hi
+mention_rate,0.02461,0.01011,0.06361
+reply_rate,0.00334,0.00114,0.00554
+retweet_rate,0.00183,-0.00018,0.00293
+gap_std_hours,0.00161,0.0003,0.00293
+tweets_per_day,0.00143,-5e-05,0.0029
+gap_mean_hours,0.00114,0.00022,0.00313
+url_rate,0.00081,-0.00118,0.00213
+burstiness,0.00069,-0.00051,0.00212
+hour_entropy,0.0002,-0.00033,0.00075
+duplicate_text_rate,5e-05,-0.00021,0.00056
+max_6h_share,-5e-05,-0.00058,0.00034
+has_geo_rate,-8e-05,-0.00025,0.00012

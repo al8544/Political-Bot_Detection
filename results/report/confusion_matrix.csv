@@ -1,0 +1,4 @@
+test_set,true_bot_flagged,true_bot_missed,human_flagged,human_not_flagged,recall_%,false_positive_rate_%,precision_%,n_account_tests
+overall,5807,153,45,15175,97.433,0.296,99.231,21180
+bots + Italian humans,5807,153,33,8707,97.433,0.378,99.435,14700
+bots + American humans,5807,153,12,6468,97.433,0.185,99.794,12440

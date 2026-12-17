@@ -1,5 +1,42 @@
 # Bot detection across two human populations: summary
 
+### Final-report analyses of model (e) (`src/17_final_report.py`, outputs in `results/report/`)
+Model (e) = ia2513-lang's 12-feature group-weighted random forest, 20 splits, cutoff 0.5, nothing tuned on test data.
+
+**1. Confusion matrix** (test accounts summed over the 20 splits; each account is in the test set in about 30% of splits, so these are account-tests, not distinct accounts)
+
+| Test set | Bots flagged | Bots missed | Humans flagged | Humans not flagged | Recall | FPR | Precision |
+|---|---|---|---|---|---|---|---|
+| Overall | 5,807 | 153 | 45 | 15,175 | 97.4% | 0.30% | 99.2% |
+| Bots + Italian humans | 5,807 | 153 | 33 | 8,707 | 97.4% | 0.38% | 99.4% |
+| Bots + American humans | 5,807 | 153 | 12 | 6,468 | 97.4% | 0.19% | 99.8% |
+
+**2. Error analysis** (by user_id; `account_error_rates.csv`, `most_often_wrong_*.csv`, `error_feature_comparison.csv`). Of 2,534 humans tested, 13 were wrongly flagged at least once (7 Italian of 1,455, 6 American of 1,079) and 8 in at least half their tests (5 Italian, 3 American). Of 989 bots tested, 31 were missed at least once and 29 in at least half their tests. Medians, wrongly classified (>= 50% of tests) vs never wrong:
+- **Humans flagged** look like link broadcasters: mention rate 0.015 vs 0.655, reply rate 0.00 vs 0.20, retweet rate 0.00 vs 0.26, url rate 0.82 vs 0.23, burstiness 0.22 vs 0.38. They post links and do not talk to anyone.
+- **Bots missed** look like conversational accounts: mention rate 0.26 vs 0.00, retweet rate 0.11 vs 0.00, reply rate 0.04 vs 0.00, url rate 0.13 vs 0.02, mean gap 3.3 h vs 1.5 h, hour entropy 3.6 vs 3.9. The model's signal is "interaction rate"; a bot that mentions, replies or retweets, or a human that only posts links, is on the wrong side. Several missed bots score near 0 (e.g. 0.003), so these are confident misses, not borderline ones.
+- Caveat: the wrongly classified groups are small (8 humans), so their means are unstable; medians are shown for that reason. The same accounts recur across splits, so the 44 errors are not 44 independent failures.
+
+**3. Permutation importance** (mean ROC-AUC drop, 3 shuffles per split, mean [2.5%, 97.5%] over 20 splits): mention_rate 0.0246 [0.0101, 0.0636]; reply_rate 0.0033; retweet_rate 0.0018; gap_std_hours 0.0016; tweets_per_day 0.0014; gap_mean_hours 0.0011; url_rate 0.0008; burstiness 0.0007; hour_entropy 0.0002; duplicate_text_rate 0.0001; max_6h_share -0.0001; has_geo_rate -0.0001. One feature carries almost all the single-feature signal; the others are largely redundant with each other (shuffling one barely matters). `has_geo_rate` and `max_6h_share` are at zero. Full table with ranges: `permutation_importance_model_e.csv`, chart `permutation_importance.png`.
+
+**4. Matched-cutoff figures.** Confirmed: 3.6% is model (e) and 5.1% is model (b) (3.622 and 5.070). Each is the unweighted mean of Model A (e 4.555, b 7.127) and Model B (e 2.689, b 3.012). It is the false-positive rate on ALL accounts of the human source not seen in training, at the cutoff that gives 2% false positives on the model's own human test set, averaged over 20 splits (`matched_cutoff_check.csv`; D36 compares them only to the other tree model, with (f) at 3.4% lower still).
+
+**5. Label shuffle** (training labels permuted, tested on the true test labels, 20 splits): ROC-AUC mean 0.481, sd 0.065, 2.5-97.5% range [0.400, 0.609], min 0.398, max 0.653, against 0.996 with real labels. This is consistent with chance (0.481 is 1.3 standard errors below 0.5, 20 splits). The spread is wide because bots in the data are near-copies of each other, so test accounts are not independent; it shows no leak from features, splits or weights into the score.
+
+**6. Cost curve** (`cost_curve.csv`, `cost_curve.png`): per 10,000 accounts, mean over 20 splits, humans flagged / bots missed (`cost_curve.csv` also has ranges and per-group human counts):
+
+| Threshold | 5% bots: flagged / missed | 15% bots | 30% bots |
+|---|---|---|---|
+| 0.20 | 158 / 9.4 | 141 / 28 | 116 / 56 |
+| 0.30 | 99 / 10.7 | 89 / 32 | 73 / 64 |
+| 0.40 | 59 / 11.7 | 53 / 35 | 43 / 70 |
+| **0.50** | **28 / 12.8** | **25 / 38.5** | **21 / 77** |
+| 0.60 | 14 / 13.9 | 13 / 42 | 11 / 84 |
+| 0.70 | 5.0 / 16.0 | 4.5 / 48 | 3.7 / 96 |
+| 0.80 | 0 / 19.5 | 0 / 58 | 0 / 117 |
+
+Human false positives fall steeply with the threshold (0.05: 919 per 10,000 at 5% bots, 0.50: 28, 0.80: 0) while missed bots rise slowly (6.5 to 12.8 to 19.5 per 10,000 at 5% bots), so raising the cutoff is cheap in missed bots until about 0.7. The curve is measured on this one bot family and these two human populations; the rates are per-account rates and are scaled to the stated bot shares, not measured at those shares.
+
+
 ## Team comparison: every final model, a combined ensemble, and a recommendation
 
 **Who built what.** (a) the 16-feature logistic regression: al8544 (Arianna Li). (b), (c) random forest and SVM, and (d) their ensemble with the logistic model: thaiminhnguyen06-eng (`src/15_randomforest_svm.py`). (e) the 12-feature, group-weighted random forest: ia2513-lang (`my_random_forest.py`). (f) a logistic regression on (e)'s 12 features and weights, and (g) a combined, calibrated ensemble of (a), (b), (c) and (e), were added for a fair comparison. The three original scripts were not changed; I reproduced their own outputs split by split (largest difference 0.00005, the rounding of the saved files) before using the reimplementations. All seven models use the same 20 account-level splits, nothing tuned on test data, and every number below is a mean over the 20 splits with the 2.5th-97.5th percentile range in brackets.

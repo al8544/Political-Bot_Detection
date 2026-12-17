@@ -1,0 +1,123 @@
+1. CONFUSION MATRIX (counts summed over 20 splits; an account appears in about 30% of the splits)
+               test_set  true_bot_flagged  true_bot_missed  human_flagged  human_not_flagged  recall_%  false_positive_rate_%  precision_%  n_account_tests
+               overall              5807              153             45              15175     97.43                   0.30        99.23            21180
+ bots + Italian humans              5807              153             33               8707     97.43                   0.38        99.43            14700
+bots + American humans              5807              153             12               6468     97.43                   0.19        99.79            12440
+
+2. ERROR ANALYSIS: accounts tested in the test set at least once: 3523 | wrong in at least one test: 44
+   humans: 2534 accounts; 8 wrong in >=50% of their tests, 13 wrong at least once, 2521 never wrong
+   user_id   source  n_tests  n_wrong  mean_score
+  39748948 it_human        8        8       0.699
+ 378009515 it_human        6        6       0.684
+ 433319326 it_human        5        5       0.667
+ 152774141 us_human        2        2       0.728
+ 492649414 us_human        5        4       0.547
+ 482162835 it_human        8        6       0.515
+ 562035970 us_human        5        3       0.536
+  89237976 it_human       10        5       0.503
+ 389715862 it_human        5        2       0.489
+ 159491433 us_human        6        1       0.379
+ 232804792 us_human        6        1       0.459
+1156344000 it_human        6        1       0.439
+ 241240275 us_human       10        1       0.425
+  18273041 us_human       13        0       0.008
+  24352106 it_human       13        0       0.002
+   bots: 989 accounts; 29 wrong in >=50% of their tests, 31 wrong at least once, 958 never wrong
+   user_id source  n_tests  n_wrong  mean_score
+ 494302461    bot       11       11       0.200
+1024955420    bot       10       10       0.285
+  57007623    bot        9        9       0.024
+  63258466    bot        8        8       0.003
+  33212890    bot        7        7       0.032
+ 590239962    bot        7        7       0.007
+ 421987528    bot        6        6       0.011
+ 909034700    bot        6        6       0.016
+1154696185    bot        6        6       0.011
+1536537319    bot        6        6       0.052
+ 108992875    bot        5        5       0.106
+ 299988118    bot        5        5       0.111
+ 336996257    bot        5        5       0.021
+ 458941316    bot        5        5       0.106
+ 565771674    bot        5        5       0.020
+
+   feature medians: wrongly classified (>=50% of tests) vs never wrong
+   --- humans
+            feature  wrong_median  never_wrong_median  wrong_mean  never_wrong_mean
+     tweets_per_day         6.595               4.367      39.264            20.597
+     gap_mean_hours         4.178               5.523      36.544            23.373
+      gap_std_hours         6.428              11.146      62.683            72.439
+         burstiness         0.217               0.383       0.200             0.395
+       retweet_rate         0.000               0.255       0.003             0.297
+         reply_rate         0.000               0.195       0.004             0.235
+       mention_rate         0.015               0.655       0.013             0.630
+           url_rate         0.822               0.230       0.751             0.280
+duplicate_text_rate         0.000               0.000       0.004             0.004
+       has_geo_rate         0.000               0.000       0.029             0.033
+       hour_entropy         3.809               3.768       3.692             3.688
+       max_6h_share         0.523               0.520       0.512             0.542
+   --- bots
+            feature  wrong_median  never_wrong_median  wrong_mean  never_wrong_mean
+     tweets_per_day         7.283              16.202      16.768            16.085
+     gap_mean_hours         3.312               1.489      15.615             1.600
+      gap_std_hours         6.029               4.607      50.876             5.081
+         burstiness         0.360               0.508       0.394             0.507
+       retweet_rate         0.110               0.000       0.151             0.001
+         reply_rate         0.040               0.000       0.074             0.000
+       mention_rate         0.256               0.000       0.319             0.002
+           url_rate         0.130               0.020       0.306             0.030
+duplicate_text_rate         0.000               0.005       0.007             0.006
+       has_geo_rate         0.000               0.000       0.045             0.000
+       hour_entropy         3.593               3.896       3.409             3.887
+       max_6h_share         0.560               0.500       0.590             0.507
+
+   humans wrong at least once, by source:
+              n  wrong_once
+source                    
+it_human  1455           7
+us_human  1079           6
+
+3. PERMUTATION IMPORTANCE model (e), mean AUC drop [2.5%, 97.5%] over 20 splits (3 shuffles per split)
+   mention_rate           0.0246 [0.0101, 0.0636]
+   reply_rate             0.0033 [0.0011, 0.0055]
+   retweet_rate           0.0018 [-0.0002, 0.0029]
+   gap_std_hours          0.0016 [0.0003, 0.0029]
+   tweets_per_day         0.0014 [-0.0001, 0.0029]
+   gap_mean_hours         0.0011 [0.0002, 0.0031]
+   url_rate               0.0008 [-0.0012, 0.0021]
+   burstiness             0.0007 [-0.0005, 0.0021]
+   hour_entropy           0.0002 [-0.0003, 0.0008]
+   duplicate_text_rate    0.0001 [-0.0002, 0.0006]
+   max_6h_share           -0.0001 [-0.0006, 0.0003]
+   has_geo_rate           -0.0001 [-0.0003, 0.0001]
+
+4. MATCHED-CUTOFF unseen-human FPR % (mean over 20 splits):
+ cross      A      B  mean_of_A_and_B
+model                               
+b      7.127  3.012            5.070
+e      4.555  2.689            3.622
+
+5. LABEL SHUFFLE: ROC-AUC mean 0.481 [0.400, 0.609] sd 0.065; min 0.398 max 0.653; real labels 0.996
+
+6. COST CURVE per 10,000 accounts (flagged humans / missed bots), mean over splits
+          humans_flagged_per_10000               bots_missed_per_10000             
+bot_share                     0.05   0.15   0.30                  0.05  0.15   0.30
+threshold                                                                          
+0.05                         919.4  822.6  677.5                   6.5  19.6   39.3
+0.10                         397.6  355.7  293.0                   7.7  23.2   46.3
+0.15                         226.0  202.2  166.5                   8.6  25.9   51.8
+0.20                         157.9  141.3  116.4                   9.4  28.2   56.4
+0.25                         124.2  111.1   91.5                  10.4  31.2   62.4
+0.30                          99.2   88.8   73.1                  10.7  32.0   63.9
+0.35                          76.1   68.1   56.1                  11.2  33.7   67.4
+0.40                          58.7   52.5   43.2                  11.7  35.0   70.0
+0.45                          39.3   35.2   29.0                  11.7  35.2   70.5
+0.50                          28.1   25.1   20.7                  12.8  38.5   77.0
+0.55                          20.0   17.9   14.7                  13.1  39.3   78.5
+0.60                          14.4   12.8   10.6                  13.9  41.8   83.6
+0.65                           9.4    8.4    6.9                  14.8  44.3   88.6
+0.70                           5.0    4.5    3.7                  16.0  48.1   96.1
+0.75                           3.1    2.8    2.3                  18.2  54.6  109.2
+0.80                           0.0    0.0    0.0                  19.5  58.4  116.8
+0.85                           0.0    0.0    0.0                  21.0  62.9  125.8
+0.90                           0.0    0.0    0.0                  23.1  69.2  138.4
+0.95                           0.0    0.0    0.0                  25.7  77.0  154.0

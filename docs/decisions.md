@@ -143,3 +143,10 @@ Main points: all three scripts use the team's splits by account with fixed hyper
 
 ## D36. Recommended final model
 **(e), ia2513-lang's 12-feature group-weighted random forest**, by the rule in D34: mean cross-source FPR 0.62% (A 0.71, B 0.54), FPR gap 0.19 points, pooled F1 0.983. It is statistically tied at 0.5 with the 16-feature forest (b) and is preferred because it also transfers best among tree models at matched thresholds (3.6% vs 5.1% unseen FPR) and uses features that tell the two human populations apart far less (E13-vs-American AUC 0.713 vs 0.853). All models have the same discrimination (AUC 0.995-0.996, recall at 2% FPR 0.977-0.983), so the decision is about calibration, population shift and explainability. Simpler option: the 12-feature logistic regression (f) with a threshold chosen on training data (untested); the combined ensemble (g) is not recommended (no gain, four models plus calibration). Caveats: one bot family; all models are driven by mention, reply and retweet rates; (e) keeps `has_geo_rate`, which cannot be computed on Bluesky (drop it there); feature pruning was informed by all accounts; ranges are split-to-split only.
+
+## D37: Final-report analyses of model (e) (src/17_final_report.py)
+- Model (e) refit on each of the 20 splits exactly as in script 16 (`team_models.fit_member("e", ...)`); cutoff 0.5; no tuning. Permutation importance is not recomputed: it is read from script 16's `team_permutation_all_features.csv`, restricted to (e)'s 12 features (3 shuffles per split).
+- Error analysis uses user_id only. "Often wrong" = wrong in at least 50% of the splits where the account was tested; comparison group = accounts never wrong. Medians reported because the wrong groups are small (8 humans).
+- Label shuffle permutes the training labels only (group weights stay tied to source); the test labels are real; shuffle seeds 1000+split.
+- Cost curve: rates per split averaged over splits, then scaled to 10,000 accounts at bot shares 5/15/30%. The rates come from the study population (one bot family), not from those shares.
+- D36 text "3.6% vs 5.1%" checked: it is (e) vs (b), the unweighted mean of Models A and B.
